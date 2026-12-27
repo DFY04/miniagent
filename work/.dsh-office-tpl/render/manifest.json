@@ -1,0 +1,83 @@
+{
+  "schemaVersion": 1,
+  "backend": "native",
+  "rasterEngine": "pdfium",
+  "source": "saved",
+  "inputPath": "E:\\agent-study\\miniagent\\work\\render\\template.pdf",
+  "sourceSha256": "074901decf68321f7ee106367b5e48710df07e9199a39218468bd4f340340be2",
+  "dpi": 144,
+  "pageCount": 5,
+  "images": [
+    {
+      "index": 1,
+      "page": 1,
+      "path": "E:\\agent-study\\miniagent\\work\\.dsh-office-tpl\\render\\page-0001.png",
+      "width": 1044,
+      "height": 1474,
+      "rectangle": {
+        "x": 0,
+        "y": 0,
+        "width": 696,
+        "height": 982.6666666666666
+      },
+      "byteLength": 62755
+    },
+    {
+      "index": 2,
+      "page": 2,
+      "path": "E:\\agent-study\\miniagent\\work\\.dsh-office-tpl\\render\\page-0002.png",
+      "width": 1044,
+      "height": 1474,
+      "rectangle": {
+        "x": 0,
+        "y": 0,
+        "width": 696,
+        "height": 982.6666666666666
+      },
+      "byteLength": 57309
+    },
+    {
+      "index": 3,
+      "page": 3,
+      "path": "E:\\agent-study\\miniagent\\work\\.dsh-office-tpl\\render\\page-0003.png",
+      "width": 1044,
+      "height": 1474,
+      "rectangle": {
+        "x": 0,
+        "y": 0,
+        "width": 696,
+        "height": 982.6666666666666
+      },
+      "byteLength": 64909
+    },
+    {
+      "index": 4,
+      "page": 4,
+      "path": "E:\\agent-study\\miniagent\\work\\.dsh-office-tpl\\render\\page-0004.png",
+      "width": 1044,
+      "height": 1474,
+      "rectangle": {
+        "x": 0,
+        "y": 0,
+        "width": 696,
+        "height": 982.6666666666666
+      },
+      "byteLength": 49185
+    },
+    {
+      "index": 5,
+      "page": 5,
+      "path": "E:\\agent-study\\miniagent\\work\\.dsh-office-tpl\\render\\page-0005.png",
+      "width": 1044,
+      "height": 1474,
+      "rectangle": {
+        "x": 0,
+        "y": 0,
+        "width": 696,
+        "height": 982.6666666666666
+      },
+      "byteLength": 70971
+    }
+  ],
+  "missingFonts": []
+}

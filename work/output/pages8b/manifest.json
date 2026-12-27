@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "backend": "native",
+  "rasterEngine": "pdfium",
+  "source": "saved",
+  "inputPath": "E:\\agent-study\\miniagent\\work\\output\\preview8.pdf",
+  "sourceSha256": "884001c2b6e9e60d2ae1116aa8f55834939614f5fe87c7c7ff539d6998df754a",
+  "dpi": 144,
+  "pageCount": 8,
+  "images": [
+    {
+      "index": 1,
+      "page": 4,
+      "path": "E:\\agent-study\\miniagent\\work\\output\\pages8b\\page-0001.png",
+      "width": 1044,
+      "height": 1474,
+      "rectangle": {
+        "x": 0,
+        "y": 0,
+        "width": 696,
+        "height": 982.6666666666666
+      },
+      "byteLength": 419345
+    },
+    {
+      "index": 2,
+      "page": 5,
+      "path": "E:\\agent-study\\miniagent\\work\\output\\pages8b\\page-0002.png",
+      "width": 1044,
+      "height": 1474,
+      "rectangle": {
+        "x": 0,
+        "y": 0,
+        "width": 696,
+        "height": 982.6666666666666
+      },
+      "byteLength": 278345
+    }
+  ],
+  "missingFonts": []
+}

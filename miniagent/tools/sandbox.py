@@ -1,35 +1,11 @@
-"""P11 —— 轻量 Python 沙箱（lightweight sandbox）。
+"""轻量 Python 计算与画图工具，适合降低受信任脚本误操作的影响。
 
-不依赖 Docker：用「子进程 + 超时 + 静态检查 + 工作目录隔离」代替容器。
+先检查源码与输入，再在独立临时目录中启动隔离模式解释器。父进程限制
+运行时间和管道读取量，只导出符合大小与数量限制的图片，退出后清理现场。
 
-【三层防护，各管各的】
-
-    ① 静态检查（执行【前】）  源码里 import 了危险模块 / 以写入方式 open()
-                            / 用绝对路径或 `..` 越界 open()
-                            → 直接拒绝，代码【根本不会被执行】
-
-    ② 超时 kill（执行【中】）  subprocess.run(timeout=N)，到点自动 kill
-                            → 治死循环
-
-    ③ 目录隔离（执行【后】）  cwd=临时目录，产出物全落在里面，父进程扫目录收走
-                            → 限制写文件的位置（不是禁止写，是"只能写到这儿"）
-
-【为什么是这三样？（和 P09 审批的分工）】
-
-    P09 审批：问"这个操作【该不该】做"  → 需要人 → 软闸门（批准了就全权执行）
-    P11 沙箱：问"做了【最多能造成多大破坏】" → 不需要人 → 硬围墙（批准了也受限）
-
-    两者是"与"关系：批准 != 解除限制。
-
-【它防什么、不防什么（务必诚实）】
-
-    防：LLM 手滑 / 意外 —— 死循环、误 import os、误写文件。
-    不防：恶意绕过 —— `__import__("o" + "s")`、`getattr`、
-          `"".join([...])` 拼出来的名字、以及任何静态分析看不出来的花招。
-
-    真隔离要 Docker / 容器 / 虚拟机（qwen-agent 的 code_interpreter 走的就是那条路）。
-    → P11 的定位是"不装 Docker 的够用版"，不是"真安全版"。
-    → 静态检查是"提高门槛"，不是"不可绕过"。别把它当安全边界宣传。
+边界：子进程仍使用当前系统账户，解释器可用虚拟环境中的第三方包。
+这里没有操作系统级的文件、网络、进程树、内存或磁盘隔离。图片限额
+只约束导出量。不要用此工具运行敌意代码或开放给不受信任的用户。
 
 【用法】
 
@@ -45,18 +21,20 @@
 【返回的 status 有四种】
 
     ok       成功（returncode == 0）
-    rejected 静态检查没通过（代码没执行）
+    rejected 源码或输入检查未通过（代码没执行）
     timeout  超时被杀
-    error    子进程跑起来了，但退出码非 0（比如代码里有 bug）
+    error    执行失败、输出超限或产物超限
 """
 from __future__ import annotations
 
 import ast
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from pathlib import Path, PureWindowsPath
 from typing import Any, Dict, List, Optional, Tuple, Union
@@ -101,11 +79,16 @@ FORBIDDEN_CALLS = frozenset({
 # open() 里出现这些字符之一，就算"要写"。
 _WRITE_CHARS = 'wax+'
 
-# 回给 LLM 的输出上限（防止子进程 print 一百万行把上下文刷爆）。
+# 由宿主固定限额，不接受工具参数覆盖。
+_MAX_SOURCE_BYTES = 64 * 1024
+_MAX_INPUT_FILES = 16
+_MAX_INPUT_BYTES = 4 * 1024 * 1024
+_MAX_STREAM_BYTES = 1024 * 1024  # stdout、stderr 各自的限额
 _MAX_CAPTURE_CHARS = 4000
-
-# 产出物后缀：扫这些模式收集图片路径。
-_IMAGE_PATTERNS: Tuple[str, ...] = ('*.png', '*.jpg', '*.jpeg', '*.svg', '*.gif', '*.pdf')
+_MAX_IMAGES = 8
+_MAX_IMAGE_BYTES = 4 * 1024 * 1024
+_MAX_TOTAL_IMAGE_BYTES = 16 * 1024 * 1024
+_IMAGE_SUFFIXES = frozenset({'.png', '.jpg', '.jpeg', '.svg', '.gif', '.pdf'})
 
 # 哨兵：区分"没写 mode 参数"和"写了但值读不出来"。
 _MISSING = object()
@@ -122,8 +105,7 @@ _MISSING = object()
 #   ast.parse 先把源码变成【语法树】，注释和字符串天然不在 Import 节点里，
 #   顺便还白送一个语法检查。
 #
-# 代价：ast 也拦不住 `__import__("o" + "s")` 这种运行时拼出来的名字 ——
-# 所以第 ③ 层"超时"和第 ④ 层"目录隔离"依然必须存在，不能只靠这一层。
+# AST 只能判断源码中可见的行为，不能限制第三方库内部的系统调用。
 
 
 class SandboxRejected(Exception):
@@ -163,49 +145,36 @@ def _open_mode(call: ast.Call) -> Optional[str]:
     return _literal_str(node)
 
 
-def _check_open_path(call: ast.Call) -> Optional[str]:
-    """检查 open() 的路径参数，只允许【沙箱工作目录内的相对路径】。
-
-    ★ 为什么静态也要查：`open(r'C:\\Users\\me\\.env')` 是【只读】模式，旧实现直接放行。
-      可第 ③ 层"目录隔离"只管得住相对路径 —— 绝对路径会直接绕过 cwd，
-      模型就能把项目里的 .env / API key 读进上下文和 trace。
-
-    Returns:
-        None  —— 通过（open() 没给路径时也放行，交给子进程报 TypeError）
-        str   —— 拒绝原因
-    """
-    node: Any = _MISSING
-    if call.args:
-        node = call.args[0]                      # open(path, ...)
-    else:
-        for kw in call.keywords:
-            if kw.arg == 'file':                 # open(file=..., ...)
-                node = kw.value
-                break
-    if node is _MISSING:
-        return None
-
+def _check_path(call: ast.Call, name: str, inputs: set[str]) -> Optional[str]:
+    """检查 open(file=...) 和 savefig(fname=...)，记录需暂存的输入文件。"""
+    if any(kw.arg is None for kw in call.keywords):
+        return f'{name}() 不支持展开关键字参数'
+    key = 'file' if name == 'open' else 'fname'
+    node = call.args[0] if call.args else next((k.value for k in call.keywords if k.arg == key), None)
     raw = _literal_str(node)
-    if raw is None:
-        # 路径是变量 / 拼接出来的 → 静态看不出会读到哪，fail closed（和 mode 同一策略）。
-        return 'open() 的路径不是字符串字面量，无法确认它没有越出沙箱目录'
-
-    # ★ 用 PureWindowsPath，不能只用 os.path.isabs：
-    #   `C:\\x`、`\\\\server\\share\\x`、`\\x`、`/x` 在 Windows 上都算绝对路径，
-    #   而 os.path.isabs 在 POSIX 上会放过前三种。`C:foo` 这种「盘符相对路径」
-    #   也跟着盘符走，同样拒绝。
+    if not raw or '\x00' in raw:
+        return f'{name}() 的路径必须是非空字符串字面量'
+    # 同时识别 Windows 盘符、UNC 和 POSIX 根路径。
     p = PureWindowsPath(raw)
     if p.drive or p.root:
-        return (f'禁止用绝对路径 open(...)：{raw!r}'
-                f'（只能读写沙箱工作目录内的相对路径）')
+        return f'禁止用绝对路径 {name}(...)'
     if '..' in p.parts:
-        return f'禁止用 `..` 跳出沙箱工作目录：{raw!r}'
+        return '禁止用 .. 跳出沙箱工作目录'
+    if ':' in raw or not p.parts:
+        return '无效的相对路径'
+    if name == 'savefig':
+        if len(p.parts) != 1 or (p.suffix and p.suffix.lower() not in _IMAGE_SUFFIXES):
+            return 'savefig() 请使用工作目录下的图片文件名，例如 plot.png'
+    else:
+        inputs.add(raw)
+        if len(inputs) > _MAX_INPUT_FILES:
+            return f'最多读取 {_MAX_INPUT_FILES} 个输入文件'
     return None
 
 
-def _check_open_call(call: ast.Call) -> Optional[str]:
+def _check_open_call(call: ast.Call, inputs: set[str]) -> Optional[str]:
     """open(...) 系列的全部静态检查：路径不许越界 + 不许写。"""
-    path_reason = _check_open_path(call)
+    path_reason = _check_path(call, 'open', inputs)
     if path_reason is not None:
         return path_reason
     mode = _open_mode(call)
@@ -217,18 +186,25 @@ def _check_open_call(call: ast.Call) -> Optional[str]:
     return None
 
 
-def check_source(source: str) -> Optional[str]:
+def check_source(source: str, *, _inputs: Optional[set[str]] = None) -> Optional[str]:
     """静态检查源码。
 
     Returns:
         None            —— 通过，可以执行
         str（拒绝原因）  —— 不通过，直接拒绝（原因会回给 LLM，让它自己改）
     """
+    inputs = _inputs if _inputs is not None else set()
+    if not isinstance(source, str) or not source.strip():
+        return 'code 必须是非空字符串'
     try:
+        if len(source) > _MAX_SOURCE_BYTES or len(source.encode('utf-8')) > _MAX_SOURCE_BYTES:
+            return f'源码超过 {_MAX_SOURCE_BYTES} 字节'
         tree = ast.parse(source)
     except SyntaxError as exc:
         # 白送的好处：语法错误在这里就被挡下了，不用等子进程报错。
         return f'语法错误（第 {exc.lineno} 行）: {exc.msg}'
+    except (RecursionError, ValueError):
+        return '源码过于复杂或无法解析'
 
     for node in ast.walk(tree):
         # ---------- import xxx ----------
@@ -249,18 +225,13 @@ def check_source(source: str) -> Optional[str]:
         # ---------- 函数调用 ----------
         elif isinstance(node, ast.Call):
             func = node.func
-            if isinstance(func, ast.Name):
-                if func.id in FORBIDDEN_CALLS:
-                    return f'第 {node.lineno} 行：禁止调用 `{func.id}()`'
-                if func.id == 'open':
-                    reason = _check_open_call(node)
-                    if reason is not None:
-                        return f'第 {node.lineno} 行：{reason}'
-            elif isinstance(func, ast.Attribute) and func.attr == 'open':
-                # ★ io.open / codecs.open 也是"打开文件"，路径和 mode 一样要查
-                #   （否则 `import io; io.open(r'C:\...\.env')` 就绕过上面那条）。
-                reason = _check_open_call(node)
-                if reason is not None:
+            if isinstance(func, ast.Name) and func.id in FORBIDDEN_CALLS:
+                return f'第 {node.lineno} 行：禁止调用 {func.id}()'
+            name = func.id if isinstance(func, ast.Name) else getattr(func, 'attr', '')
+            if name in ('open', 'savefig'):
+                reason = (_check_open_call(node, inputs) if name == 'open'
+                          else _check_path(node, name, inputs))
+                if reason:
                     return f'第 {node.lineno} 行：{reason}'
 
     return None
@@ -270,125 +241,176 @@ def check_source(source: str) -> Optional[str]:
 # ③ 执行器
 # ============================================================================
 
-def _as_text(value: Any) -> str:
-    """把 TimeoutExpired.stdout 之类的东西安全地转成 str（可能是 None / bytes）。"""
-    if value is None:
-        return ''
-    if isinstance(value, bytes):
-        return value.decode('utf-8', 'replace')
-    return value
-
-
 def _clip(text: str, limit: int = _MAX_CAPTURE_CHARS) -> str:
-    """头尾各留一半，中间标出省了多少 —— 比直接砍尾巴更有信息量。"""
     if len(text) <= limit:
         return text
-    half = limit // 2
-    omitted = len(text) - limit
-    return f'{text[:half]}\n... [省略 {omitted} 字符] ...\n{text[-half:]}'
+    marker = '\n... [省略部分输出] ...\n'
+    half = (limit - len(marker)) // 2
+    return text[:half] + marker + text[-half:]
 
 
-def _collect_images(workdir: Path) -> List[str]:
-    """扫沙箱目录，把产出物路径收集起来（返回绝对路径，调用方直接能用）。"""
-    found: List[Path] = []
-    for pattern in _IMAGE_PATTERNS:
-        found.extend(workdir.glob(pattern))
-    # 去重 + 排序，保证同样输入得到同样输出（测试好写）
-    return sorted({str(p.resolve()) for p in found})
+def _child_env(home: Path) -> Dict[str, str]:
+    """不继承父进程的密钥、代理和 Python 搜索路径。缓存只存活一轮。"""
+    env = {key: os.environ[key] for key in ('SYSTEMROOT', 'WINDIR') if key in os.environ}
+    for key in ('HOME', 'USERPROFILE', 'TEMP', 'TMP', 'TMPDIR', 'MPLCONFIGDIR', 'XDG_CACHE_HOME'):
+        env[key] = str(home)
+    env.update(MPLBACKEND='Agg', OPENBLAS_NUM_THREADS='1', OMP_NUM_THREADS='1')
+    return env
+
+
+def _stage_inputs(root: Optional[Path], work: Path, names: set[str]) -> set[Path]:
+    """仅复制源码显式读取的普通文件。总量按实际复制的字节计。"""
+    staged: set[Path] = set()
+    if root is None:
+        return staged
+    remaining = _MAX_INPUT_BYTES
+    for name in sorted(names):
+        src = root / name
+        if src.resolve() != src:
+            raise SandboxRejected('输入路径不能含链接或越过工作目录')
+        if not src.exists():
+            continue  # 交给用户代码处理 FileNotFoundError
+        if not src.is_file() or src.stat().st_size > remaining:
+            raise SandboxRejected(f'仅接受普通文件，输入总计不得超过 {_MAX_INPUT_BYTES} 字节')
+        with src.open('rb') as stream:
+            data = stream.read(remaining + 1)
+        if len(data) > remaining:
+            raise SandboxRejected('输入总字节数超限')
+        remaining -= len(data)
+        dst = work / name
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        dst.write_bytes(data)
+        staged.add(dst)
+    return staged
+
+
+def _collect_images(work: Path, root: Optional[Path], staged: set[Path]) -> List[str]:
+    """只发布本次生成的普通文件。任一产物超限则整批拒绝。"""
+    paths: List[Path] = []
+    total = 0
+    with os.scandir(work) as entries:
+        for index, entry in enumerate(entries):
+            if index >= 64:
+                raise ValueError('工作目录条目过多')
+            p = Path(entry.path)
+            if p in staged or p.suffix.lower() not in _IMAGE_SUFFIXES:
+                continue
+            if not entry.is_file(follow_symlinks=False) or p.resolve() != p:
+                raise ValueError('图片必须是本轮工作目录中的普通文件')
+            # Windows 的 DirEntry.stat() 不提供准确的硬链接数。
+            stat = p.stat(follow_symlinks=False)
+            total += stat.st_size
+            if stat.st_nlink != 1 or not 0 < stat.st_size <= _MAX_IMAGE_BYTES:
+                raise ValueError(f'图片须为独立的非空文件，单张最多 {_MAX_IMAGE_BYTES} 字节')
+            if len(paths) >= _MAX_IMAGES or total > _MAX_TOTAL_IMAGE_BYTES:
+                raise ValueError(f'图片最多 {_MAX_IMAGES} 张，合计最多 {_MAX_TOTAL_IMAGE_BYTES} 字节')
+            paths.append(p)
+    if not paths:
+        return []
+    # 独立分配产物目录，避免覆盖调用方文件。缓存和脚本仍随临时目录删除。
+    target = Path(tempfile.mkdtemp(prefix='miniagent_images_', dir=root)).resolve()
+    try:
+        for p in sorted(paths):
+            shutil.move(str(p), str(target / p.name))
+    except BaseException:
+        shutil.rmtree(target, ignore_errors=True)
+        raise
+    return sorted(str(target / p.name) for p in paths)
+
+
+def _execute(script: Path, work: Path, timeout: float) -> Tuple[str, str, str, str]:
+    """两条管道并发读取。任意一路超出预算即终止直接子进程。"""
+    buffers = [bytearray(), bytearray()]
+    overflow = threading.Event()
+    failed = threading.Event()
+    with subprocess.Popen(
+        [sys.executable, '-I', '-B', '-u', '-X', 'utf8', str(script)],
+        env=_child_env(script.parent), cwd=work, stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=0,
+    ) as proc:
+        def drain(pipe: Any, dest: bytearray) -> None:
+            try:
+                while True:
+                    # 多读一个字节区分「恰好达到上限」和「仍在输出」。
+                    left = _MAX_STREAM_BYTES - len(dest)
+                    chunk = pipe.read(min(65536, left + 1))
+                    if not chunk:
+                        return
+                    dest.extend(chunk[:left])
+                    if len(chunk) > left:
+                        overflow.set()
+                        break
+            except (OSError, ValueError):
+                failed.set()
+            proc.kill()
+
+        readers = [threading.Thread(target=drain, args=(pipe, dest), daemon=True)
+                   for pipe, dest in zip((proc.stdout, proc.stderr), buffers)]
+        timed_out = False
+        try:
+            for reader in readers:
+                reader.start()
+            proc.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            timed_out = True
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait()
+            for reader in readers:
+                if reader.ident is not None:
+                    reader.join(timeout=1)
+        stdout, stderr = [_clip(b.decode('utf-8', 'replace').replace('\r\n', '\n')) for b in buffers]
+        if timed_out:
+            return 'timeout', f'执行超过 {timeout} 秒，已终止子进程', stdout, stderr
+        if overflow.is_set():
+            return 'error', f'标准输出或错误输出超过 {_MAX_STREAM_BYTES} 字节', stdout, stderr
+        if failed.is_set() or any(r.is_alive() for r in readers):
+            return 'error', '子进程输出未完整读取', stdout, stderr
+        if proc.returncode:
+            return 'error', f'子进程退出码 {proc.returncode}', stdout, stderr
+        return 'ok', '', stdout, stderr
 
 
 def run_code(source: str,
              *,
              timeout: int = 10,
              keep_dir: Optional[str] = None) -> Dict[str, Any]:
-    """核心执行函数：静态检查 → 写临时脚本 → 子进程跑 → 收产出。
+    """每轮使用独立临时目录。keep_dir 作为显式输入根目录和产物存放位置。
 
-    Args:
-        source:   要执行的 Python 源码
-        timeout:  超时秒数，到点 kill
-        keep_dir: 指定工作目录（调试时想看看沙箱目录里到底有啥就传它）；
-                 不传则每次新建一个随机临时目录
-
-    Returns:
-        dict: status / reason / stdout / stderr / images / elapsed
+    请只提供本任务可读的专用目录。通过 open() 声明的相对路径才会被暂存。
+    成功返回的图片由调用方保管与删除，失败或超时不导出任何文件。
     """
-    # ---------- ① 静态检查（★ 必须在写文件之前，代码一行都不许落地） ----------
-    reason = check_source(source)
-    if reason is not None:
-        return {
-            'status': 'rejected',
-            'reason': reason,
-            'stdout': '',
-            'stderr': '',
-            'images': [],
-            'elapsed': 0.0,
-        }
-
-    # ---------- ② 准备沙箱目录 ----------
-    if keep_dir:
-        workdir = Path(keep_dir)
-        workdir.mkdir(parents=True, exist_ok=True)
-    else:
-        workdir = Path(tempfile.mkdtemp(prefix='p11_sandbox_'))
-
-    script = workdir / 'main.py'
-    script.write_text(source, encoding='utf-8')
-
-    # 子进程环境。三件事，一件都不能少：
-    #   PYTHONIOENCODING   —— 强制子进程的 stdout/stderr 用 utf-8，
-    #                         否则中文 Windows 上默认 cp936，输出非 GBK 字符时
-    #                         子进程会抛 UnicodeEncodeError 直接挂掉。
-    #   PYTHONDONTWRITEBYTECODE —— 别在沙箱目录里产 __pycache__，
-    #                              否则扫产出物时会混进垃圾。
-    #   MPLBACKEND=Agg     —— 兜底：LLM 忘了写 matplotlib.use('Agg') 也能出图，
-    #                         而不是因为"无显示器"报错。
-    env = dict(os.environ)
-    env.update({
-        'PYTHONIOENCODING': 'utf-8',
-        'PYTHONDONTWRITEBYTECODE': '1',
-        'MPLBACKEND': 'Agg',
-    })
-
-    # ---------- ③ 子进程执行 ----------
-    t0 = time.time()
-    try:
-        proc = subprocess.run(
-            # ★ -u = unbuffered。没有它，子进程的 print 会先攒在缓冲区里，
-            #   而我们 timeout 时是直接 kill —— 缓冲区里的内容就【全丢了】。
-            #   于是「超时前跑到哪一步」这个最该拿到的信息，反而是空的。
-            #   （这就是 subprocess 文档第 11 章那个 -u 坑的现场复现。）
-            [sys.executable, '-u', '-X', 'utf8', str(script)],
-            cwd=str(workdir),      # ★ 子进程里所有相对路径都落在沙箱目录
-            capture_output=True,   # ★ 把 stdout/stderr 接管道收回来
-            encoding='utf-8',      # ★ 和 PYTHONIOENCODING 对齐
-            errors='replace',      # ★ 编码对不上时只替换，绝不让读取线程默默死掉
-                                   #    （不写它 → 解码失败会让 stdout 静默变成 None）
-            timeout=timeout,       # ★ 到点自动 kill —— 治死循环
-            env=env,
-        )
-    except subprocess.TimeoutExpired as exc:
-        # run() 在抛这个异常之前，已经先把子进程 kill 掉并 wait 完了。
-        return {
-            'status': 'timeout',
-            'reason': f'执行超过 {timeout} 秒已强制终止（可能是死循环）',
-            'stdout': _clip(_as_text(exc.stdout)),
-            'stderr': _clip(_as_text(exc.stderr)),
-            'images': _collect_images(workdir),
-            'elapsed': round(time.time() - t0, 3),
-        }
-
-    elapsed = round(time.time() - t0, 3)
-
-    # ---------- ④ 判断结果 + 收产出 ----------
-    ok = proc.returncode == 0
-    return {
-        'status': 'ok' if ok else 'error',
-        'reason': '' if ok else f'子进程退出码 {proc.returncode}',
-        'stdout': _clip(proc.stdout or ''),
-        'stderr': _clip(proc.stderr or ''),
-        'images': _collect_images(workdir),
-        'elapsed': elapsed,
+    inputs: set[str] = set()
+    reason = check_source(source, _inputs=inputs)
+    result: Dict[str, Any] = {
+        'status': 'rejected', 'reason': _clip(reason or ''), 'stdout': '', 'stderr': '',
+        'images': [], 'elapsed': 0.0,
     }
+    if reason:
+        return result
+    started = time.monotonic()
+    try:
+        root = Path(keep_dir).resolve() if keep_dir else None
+        if root:
+            root.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix='miniagent_run_') as directory:
+            home = Path(directory).resolve()
+            work = home / 'work'
+            work.mkdir()
+            staged = _stage_inputs(root, work, inputs)
+            script = home / 'main.py'
+            script.write_text(source, encoding='utf-8')
+            status, message, stdout, stderr = _execute(script, work, timeout)
+            result.update(status=status, reason=message, stdout=stdout, stderr=stderr)
+            if status == 'ok':
+                result['images'] = _collect_images(work, root, staged)
+    except SandboxRejected as exc:
+        result.update(status='rejected', reason=str(exc))
+    except (OSError, ValueError, RuntimeError) as exc:
+        result.update(status='error', reason=_clip(f'沙箱执行失败：{exc}'), images=[])
+    result['elapsed'] = round(time.monotonic() - started, 3)
+    return result
 
 
 # ============================================================================
@@ -401,12 +423,10 @@ class PythonSandbox(BaseTool):
 
     name = 'python_sandbox'
     description = (
-        '在受限子进程中执行一段 Python 代码，适合画图与计算。'
-        '限制：禁止 import os/subprocess/socket 等危险模块；'
-        'open() 只允许沙箱工作目录内的相对路径（禁止绝对路径、禁止 `..` 越界）；'
-        '禁止以写入方式 open()'
-        '（画图请用 plt.savefig("xxx.png")，图片会被自动收集并返回路径）；'
-        '超过超时时间会被强制终止。返回 JSON 字符串。'
+        '在本机子进程中计算和画图。仅用于受信任的代码。'
+        '禁止 import os/subprocess/socket 等模块。open() 限只读相对路径字面量。'
+        '请用 plt.savefig("plot.png") 保存到当前目录，最多 8 张，每张 4 MiB，合计 16 MiB。'
+        '超时或任一标准输出流超过 1 MiB 会终止进程。返回 JSON 字符串。'
     )
     parameters: Dict[str, Any] = {
         'type': 'object',
@@ -430,8 +450,9 @@ class PythonSandbox(BaseTool):
         # ★ 上限。LLM 是可以通过参数传 timeout 的 ——
         #   如果不封顶，它传个 timeout=99999 就把"超时保护"自己拆了。
         #   凡是【LLM 能控制的参数】，都要在服务端夹到安全区间。
-        self.max_timeout = int(self.cfg.get('max_timeout', 30))
-        # 传了就用固定目录（调试时想进去看产出物很方便）
+        self.max_timeout = max(1, int(self.cfg.get('max_timeout', 30)))
+        self.default_timeout = max(1, min(self.default_timeout, self.max_timeout))
+        # 专用输入目录，成功时也用于保留产物子目录。
         self.workdir: Optional[str] = self.cfg.get('workdir')
 
     # ------------------------------------------------------------------
@@ -445,7 +466,7 @@ class PythonSandbox(BaseTool):
         # 所以这里也要兜住 —— 工具抛异常 = Agent 主循环被炸。
         try:
             data = self.parse_params(params)
-        except (ValueError, TypeError) as exc:      # json.JSONDecodeError 是 ValueError 的子类
+        except (ValueError, TypeError, RecursionError) as exc:
             return json.dumps(
                 {'status': 'rejected', 'reason': f'参数不是合法 JSON: {exc}', 'images': []},
                 ensure_ascii=False,
@@ -457,10 +478,10 @@ class PythonSandbox(BaseTool):
                 ensure_ascii=False,
             )
 
-        code = (data.get('code') or '').strip()
-        if not code:
+        code = data.get('code')
+        if not isinstance(code, str) or not code.strip():
             return json.dumps(
-                {'status': 'rejected', 'reason': 'code 为空', 'images': []},
+                {'status': 'rejected', 'reason': 'code 必须是非空字符串', 'images': []},
                 ensure_ascii=False,
             )
 
@@ -479,7 +500,7 @@ class PythonSandbox(BaseTool):
         """
         try:
             value = int(requested)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             return self.default_timeout
         return max(1, min(value, self.max_timeout))
 

@@ -25,3 +25,13 @@ chroma_db/
 *.db
 workspace/
 tracer_file.txt
+
+# 第三方数据集（BFCL 等）：体积大、非本项目代码、有上游许可，不进仓库
+datasets/
+data/
+
+# 评测产物（可随时重跑生成，不进仓库）
+result/
+score/
+evaluation_results/
+evaluation_reports/

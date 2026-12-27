@@ -92,28 +92,31 @@ class Agent:
             yield reply
             self._emit(EventType.LLM_END, reply=reply)                     # ★ 3
 
-            if not reply.function_call:
+            calls = reply.calls          # ★ 支持并行：一条回复多个 function_call
+            if not calls:
                 self._emit(EventType.RUN_END, reason='done')               # ★ 4
                 return  # 没有工具调用 -> 任务结束
 
-            tool_name = reply.function_call.name
-            try:
-                self._emit(EventType.TOOL_START, name=tool_name)            # ★ 5
-            except ApprovalRejected as e:                                   # 审批订阅者拦下来了
-                self._emit(EventType.RUN_END, reason='rejected')
-                yield Message.assistant(f'[操作被拒绝] {e}')
-                return
-            observation = self._execute(reply.function_call)
-            self._emit(EventType.TOOL_END, name=tool_name, result=observation)   # ★ 6
+            for fc in calls:
+                tool_name = fc.name
+                try:
+                    self._emit(EventType.TOOL_START, name=tool_name, args=fc.arguments,
+                               requires_approval=getattr(self.tool_map.get(tool_name), 'requires_approval', False))
+                except ApprovalRejected as e:                               # 审批订阅者拦下来了
+                    self._emit(EventType.RUN_END, reason='rejected')
+                    yield Message.stopped('rejected', f'[操作被拒绝] {e}')
+                    return
+                observation = self._execute(fc)
+                self._emit(EventType.TOOL_END, name=tool_name, result=observation)   # ★ 6
 
-            fn_msg = Message.function(name=tool_name, content=observation, step=step)
-            messages.append(fn_msg)
-            yield fn_msg
+                fn_msg = Message.function(name=tool_name, content=observation, step=step)
+                messages.append(fn_msg)
+                yield fn_msg
             self._emit(EventType.STEP_END, step=step)                      # ★ 7
 
         # 步数用尽仍未结束
         self._emit(EventType.RUN_END, reason='max_steps')
-        yield Message.assistant(f'[已达到最大步数 {self.max_steps}，任务中止]')
+        yield Message.stopped('max_steps', f'[已达到最大步数 {self.max_steps}，任务中止]')
 
     def _execute(self, fc: FunctionCall) -> str:
         """执行一次工具调用，任何异常都转成字符串 observation（不中断 run）。"""

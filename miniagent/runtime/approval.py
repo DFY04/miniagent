@@ -71,14 +71,16 @@ class ApprovalGate:
         name = kw.get('name', '')
         args = kw.get('args', '') or ''
 
-        # 注意：如果 TOOL_START 的负载里没有 args（老版本埋点），这里会判不出危险 →
-        # 一律放行。所以 core/mem_agent.py 那行 _emit 必须带上 args=...（已修）。
-        if not self.is_dangerous(args):
-            return                          # ← 通过：什么都不做（不返回值）
-
-        if self._ask(name, args):
-            return                          # ← 批准：同样什么都不做
-        raise ApprovalRejected(name)        # ← 拒绝：抛出去，会穿过总线到主循环
+        # 覆盖文件即使正文不含危险词也需要授权。审批故障必须穿过总线的异常隔离。
+        try:
+            if (name not in {'write_file', 'python_sandbox'} and
+                    not kw.get('requires_approval') and not self.is_dangerous(args)):
+                return
+            if self._ask(name, args):
+                return
+        except Exception as exc:
+            raise ApprovalRejected(name) from exc
+        raise ApprovalRejected(name)
 
     # ---------------- 内部：判断 + 决策 ----------------
     def is_dangerous(self, args: str) -> bool:
@@ -93,7 +95,7 @@ class ApprovalGate:
     def _ask(self, name: str, args: str) -> bool:
         """谁来决策：注入的 policy 优先；没注入才问人。"""
         if self.policy is not None:
-            return bool(self.policy(name, args))          # ★ 不阻塞
+            return self.policy(name, args) is True
 
         print('\n⚠️  模型要执行危险操作：')
         print(f'     工具: {name}')

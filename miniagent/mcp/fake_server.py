@@ -11,7 +11,10 @@
 """
 from __future__ import annotations
 
-from mcp.server.mcpserver import MCPServer
+try:
+    from mcp.server.mcpserver import MCPServer
+except ModuleNotFoundError:  # MCP Python SDK 1.x
+    from mcp.server.fastmcp import FastMCP as MCPServer
 
 server = MCPServer('miniagent-fake')
 

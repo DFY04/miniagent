@@ -1,0 +1,566 @@
+STYLE Normal font: None size: 133350 eastAsia: None
+DOC DEFAULTS: <w:docDefaults xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" xmlns:w15="http://schemas.microsoft.com/office/word/2012/wordml">
+  <w:rPrDefault>
+    <w:rPr>
+      <w:rFonts w:ascii="Times New Roman" w:eastAsia="&#23435;&#20307;" w:hAnsi="Times New Roman" w:cs="Times New Roman"/>
+      <w:lang w:val="en-US" w:eastAsia="zh-CN" w:bidi="ar-SA"/>
+    </w:rPr>
+  </w:rPrDefault>
+  <w:pPrDefault/>
+</w:docDefaults>
+
+
+=== raw XML of cover paragraphs ===
+
+--- P2 '北京交通大学'
+<w:p xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:wpc="http://schemas.microsoft.com/office/word/2010/wordprocessingCanvas" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:wp14="http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:w10="urn:schemas-microsoft-com:office:word" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" xmlns:w15="http://schemas.microsoft.com/office/word/2012/wordml" xmlns:wpg="http://schemas.microsoft.com/office/word/2010/wordprocessingGroup" xmlns:wpi="http://schemas.microsoft.com/office/word/2010/wordprocessingInk" xmlns:wne="http://schemas.microsoft.com/office/word/2006/wordml" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape" w:rsidR="00B8781B" w:rsidRDefault="00B8781B">
+  <w:pPr>
+    <w:jc w:val="center"/>
+    <w:rPr>
+      <w:spacing w:val="50"/>
+      <w:sz w:val="44"/>
+    </w:rPr>
+  </w:pPr>
+  <w:r>
+    <w:rPr>
+      <w:rFonts w:hint="eastAsia"/>
+      <w:spacing w:val="50"/>
+      <w:sz w:val="44"/>
+    </w:rPr>
+    <w:t>&#21271;&#20140;&#20132;&#36890;&#22823;&#23398;</w:t>
+  </w:r>
+</w:p>
+
+
+--- P4 '硕士学位研究生选题报告及工作计划'
+<w:p xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:wpc="http://schemas.microsoft.com/office/word/2010/wordprocessingCanvas" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:wp14="http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:w10="urn:schemas-microsoft-com:office:word" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" xmlns:w15="http://schemas.microsoft.com/office/word/2012/wordml" xmlns:wpg="http://schemas.microsoft.com/office/word/2010/wordprocessingGroup" xmlns:wpi="http://schemas.microsoft.com/office/word/2010/wordprocessingInk" xmlns:wne="http://schemas.microsoft.com/office/word/2006/wordml" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape" w:rsidR="00B8781B" w:rsidRDefault="00B8781B">
+  <w:pPr>
+    <w:jc w:val="center"/>
+    <w:rPr>
+      <w:b/>
+      <w:sz w:val="36"/>
+    </w:rPr>
+  </w:pPr>
+  <w:r>
+    <w:rPr>
+      <w:rFonts w:hint="eastAsia"/>
+      <w:b/>
+      <w:sz w:val="36"/>
+    </w:rPr>
+    <w:t>&#30805;&#22763;&#23398;&#20301;&#30740;&#31350;&#29983;&#36873;&#39064;&#25253;&#21578;&#21450;&#24037;&#20316;&#35745;&#21010;</w:t>
+  </w:r>
+</w:p>
+
+
+--- P8 '             研究生                    学 号               '
+<w:p xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:wpc="http://schemas.microsoft.com/office/word/2010/wordprocessingCanvas" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:wp14="http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:w10="urn:schemas-microsoft-com:office:word" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" xmlns:w15="http://schemas.microsoft.com/office/word/2012/wordml" xmlns:wpg="http://schemas.microsoft.com/office/word/2010/wordprocessingGroup" xmlns:wpi="http://schemas.microsoft.com/office/word/2010/wordprocessingInk" xmlns:wne="http://schemas.microsoft.com/office/word/2006/wordml" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape" w:rsidR="00B8781B" w:rsidRDefault="00B8781B">
+  <w:pPr>
+    <w:spacing w:line="420" w:lineRule="exact"/>
+  </w:pPr>
+  <w:r>
+    <w:rPr>
+      <w:rFonts w:hint="eastAsia"/>
+      <w:b/>
+    </w:rPr>
+    <w:t xml:space="preserve">             </w:t>
+  </w:r>
+  <w:r>
+    <w:rPr>
+      <w:rFonts w:hint="eastAsia"/>
+      <w:b/>
+      <w:spacing w:val="50"/>
+      <w:sz w:val="28"/>
+    </w:rPr>
+    <w:t>&#30740;&#31350;&#29983;</w:t>
+  </w:r>
+  <w:r>
+    <w:rPr>
+      <w:rFonts w:hint="eastAsia"/>
+      <w:b/>
+    </w:rPr>
+    <w:t xml:space="preserve"> </w:t>
+  </w:r>
+  <w:r>
+    <w:rPr>
+      <w:rFonts w:hint="eastAsia"/>
+      <w:u w:val="single"/>
+    </w:rPr>
+    <w:t xml:space="preserve">                  </w:t>
+  </w:r>
+  <w:r>
+    <w:rPr>
+      <w:rFonts w:hint="eastAsia"/>
+    </w:rPr>
+    <w:t xml:space="preserve"> </w:t>
+  </w:r>
+  <w:r>
+    <w:rPr>
+      <w:rFonts w:hint="eastAsia"/>
+      <w:b/>
+      <w:sz w:val="28"/>
+    </w:rPr>
+    <w:t>&#23398;</w:t>
+  </w:r>
+  <w:r>
+    <w:rPr>
+      <w:rFonts w:hint="eastAsia"/>
+      <w:b/>
+      <w:sz w:val="28"/>
+    </w:rPr>
+    <w:t xml:space="preserve"> </w:t>
+  </w:r>
+  <w:r>
+    <w:rPr>
+      <w:rFonts w:hint="eastAsia"/>
+      <w:b/>
+      <w:sz w:val="28"/>
+    </w:rPr>
+    <w:t>&#21495;</w:t>
+  </w:r>
+  <w:r>
+    <w:rPr>
+      <w:rFonts w:hint="eastAsia"/>
+      <w:b/>
+    </w:rPr>
+    <w:t xml:space="preserve"> <
+
+--- P10 '             学    院                               '
+<w:p xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:wpc="http://schemas.microsoft.com/office/word/2010/wordprocessingCanvas" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:wp14="http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:w10="urn:schemas-microsoft-com:office:word" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" xmlns:w15="http://schemas.microsoft.com/office/word/2012/wordml" xmlns:wpg="http://schemas.microsoft.com/office/word/2010/wordprocessingGroup" xmlns:wpi="http://schemas.microsoft.com/office/word/2010/wordprocessingInk" xmlns:wne="http://schemas.microsoft.com/office/word/2006/wordml" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape" w:rsidR="00B8781B" w:rsidRDefault="00B8781B">
+  <w:pPr>
+    <w:spacing w:line="420" w:lineRule="exact"/>
+    <w:rPr>
+      <w:b/>
+      <w:sz w:val="28"/>
+    </w:rPr>
+  </w:pPr>
+  <w:r>
+    <w:rPr>
+      <w:rFonts w:hint="eastAsia"/>
+      <w:b/>
+    </w:rPr>
+    <w:t xml:space="preserve">             </w:t>
+  </w:r>
+  <w:r>
+    <w:rPr>
+      <w:rFonts w:hint="eastAsia"/>
+      <w:b/>
+      <w:sz w:val="28"/>
+    </w:rPr>
+    <w:t>&#23398;</w:t>
+  </w:r>
+  <w:r>
+    <w:rPr>
+      <w:rFonts w:hint="eastAsia"/>
+      <w:b/>
+      <w:sz w:val="28"/>
+    </w:rPr>
+    <w:t xml:space="preserve">    </w:t>
+  </w:r>
+  <w:r>
+    <w:rPr>
+      <w:rFonts w:hint="eastAsia"/>
+      <w:b/>
+      <w:sz w:val="28"/>
+    </w:rPr>
+    <w:t>&#38498;</w:t>
+  </w:r>
+  <w:r w:rsidRPr="00CC05AC">
+    <w:rPr>
+      <w:rFonts w:hint="eastAsia"/>
+      <w:sz w:val="28"/>
+    </w:rPr>
+    <w:t xml:space="preserve"> </w:t>
+  </w:r>
+  <w:r w:rsidRPr="00CC05AC">
+    <w:rPr>
+      <w:rFonts w:hint="eastAsia"/>
+      <w:sz w:val="28"/>
+      <w:u w:val="single"/>
+    </w:rPr>
+    <w:t xml:space="preserve">                              </w:t>
+  </w:r>
+</w:p>
+
+
+--- P12 '             专    业    软件工程                 '
+<w:p xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:wpc="http://schemas.microsoft.com/office/word/2010/wordprocessingCanvas" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:wp14="http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:w10="urn:schemas-microsoft-com:office:word" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" xmlns:w15="http://schemas.microsoft.com/office/word/2012/wordml" xmlns:wpg="http://schemas.microsoft.com/office/word/2010/wordprocessingGroup" xmlns:wpi="http://schemas.microsoft.com/office/word/2010/wordprocessingInk" xmlns:wne="http://schemas.microsoft.com/office/word/2006/wordml" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape" w:rsidR="00B8781B" w:rsidRDefault="00B8781B">
+  <w:pPr>
+    <w:spacing w:line="420" w:lineRule="exact"/>
+    <w:rPr>
+      <w:b/>
+      <w:sz w:val="28"/>
+      <w:u w:val="single"/>
+    </w:rPr>
+  </w:pPr>
+  <w:r>
+    <w:rPr>
+      <w:rFonts w:hint="eastAsia"/>
+      <w:b/>
+    </w:rPr>
+    <w:t xml:space="preserve">            </w:t>
+  </w:r>
+  <w:r>
+    <w:rPr>
+      <w:rFonts w:hint="eastAsia"/>
+      <w:b/>
+      <w:sz w:val="24"/>
+    </w:rPr>
+    <w:t xml:space="preserve"> </w:t>
+  </w:r>
+  <w:r>
+    <w:rPr>
+      <w:rFonts w:hint="eastAsia"/>
+      <w:b/>
+      <w:sz w:val="28"/>
+    </w:rPr>
+    <w:t>&#19987;</w:t>
+  </w:r>
+  <w:r>
+    <w:rPr>
+      <w:rFonts w:hint="eastAsia"/>
+      <w:b/>
+      <w:sz w:val="28"/>
+    </w:rPr>
+    <w:t xml:space="preserve">    </w:t>
+  </w:r>
+  <w:r>
+    <w:rPr>
+      <w:rFonts w:hint="eastAsia"/>
+      <w:b/>
+      <w:sz w:val="28"/>
+    </w:rPr>
+    <w:t>&#19994;</w:t>
+  </w:r>
+  <w:r>
+    <w:rPr>
+      <w:rFonts w:hint="eastAsia"/>
+      <w:b/>
+      <w:sz w:val="28"/>
+    </w:rPr>
+    <w:t xml:space="preserve"> </w:t>
+  </w:r>
+  <w:r w:rsidRPr="00CC05AC">
+    <w:rPr>
+      <w:rFonts w:hint="eastAsia"/>
+      <w:sz w:val="28"/>
+      <w:u w:val="single"/>
+    </w:rPr>
+    <w:t xml:space="preserve">   </w:t>
+  </w:r>
+  <w:r w:rsidR="00C55D4E">
+    <w:rPr>
+      <w:rFonts w:hint="eastAsia"/>
+      <w:sz w:val="28"/>
+      <w:u w:
+
+--- P14 '             研究方向    软件工程                    '
+<w:p xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:wpc="http://schemas.microsoft.com/office/word/2010/wordprocessingCanvas" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:wp14="http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:w10="urn:schemas-microsoft-com:office:word" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" xmlns:w15="http://schemas.microsoft.com/office/word/2012/wordml" xmlns:wpg="http://schemas.microsoft.com/office/word/2010/wordprocessingGroup" xmlns:wpi="http://schemas.microsoft.com/office/word/2010/wordprocessingInk" xmlns:wne="http://schemas.microsoft.com/office/word/2006/wordml" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape" w:rsidR="00B8781B" w:rsidRDefault="00B8781B">
+  <w:pPr>
+    <w:spacing w:line="420" w:lineRule="exact"/>
+    <w:rPr>
+      <w:b/>
+      <w:sz w:val="28"/>
+    </w:rPr>
+  </w:pPr>
+  <w:r>
+    <w:rPr>
+      <w:rFonts w:hint="eastAsia"/>
+      <w:b/>
+    </w:rPr>
+    <w:t xml:space="preserve">             </w:t>
+  </w:r>
+  <w:r>
+    <w:rPr>
+      <w:rFonts w:hint="eastAsia"/>
+      <w:b/>
+      <w:sz w:val="28"/>
+    </w:rPr>
+    <w:t>&#30740;&#31350;&#26041;&#21521;</w:t>
+  </w:r>
+  <w:r>
+    <w:rPr>
+      <w:rFonts w:hint="eastAsia"/>
+      <w:b/>
+      <w:sz w:val="28"/>
+    </w:rPr>
+    <w:t xml:space="preserve"> </w:t>
+  </w:r>
+  <w:r w:rsidRPr="00CC05AC">
+    <w:rPr>
+      <w:rFonts w:hint="eastAsia"/>
+      <w:sz w:val="28"/>
+      <w:u w:val="single"/>
+    </w:rPr>
+    <w:t xml:space="preserve">   </w:t>
+  </w:r>
+  <w:r w:rsidR="00C55D4E">
+    <w:rPr>
+      <w:rFonts w:hint="eastAsia"/>
+      <w:sz w:val="28"/>
+      <w:u w:val="single"/>
+    </w:rPr>
+    <w:t>&#36719;&#20214;&#24037;&#31243;</w:t>
+  </w:r>
+  <w:bookmarkStart w:id="0" w:name="_GoBack"/>
+  <w:bookmarkEnd w:id="0"/>
+  <w:r w:rsidRPr="00CC05AC">
+    <w:rPr>
+      <w:rFonts w:hint="eastAsia"/>
+      <w:sz w:val="28"/>
+      <w:u w:val="single"/>
+    </w:rPr>
+    <w:t xml:space="preserve">                   </w:t>
+  </w:r>
+  <w:r>
+    <w:rPr>
+      <w:rFonts w:hint="eastAsia"/>
+      <w:b/>
+      <w:sz w:val
+
+--- P16 '             指导教师                               '
+<w:p xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:wpc="http://schemas.microsoft.com/office/word/2010/wordprocessingCanvas" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:wp14="http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:w10="urn:schemas-microsoft-com:office:word" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" xmlns:w15="http://schemas.microsoft.com/office/word/2012/wordml" xmlns:wpg="http://schemas.microsoft.com/office/word/2010/wordprocessingGroup" xmlns:wpi="http://schemas.microsoft.com/office/word/2010/wordprocessingInk" xmlns:wne="http://schemas.microsoft.com/office/word/2006/wordml" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape" w:rsidR="00B8781B" w:rsidRDefault="00B8781B">
+  <w:pPr>
+    <w:spacing w:line="420" w:lineRule="exact"/>
+    <w:rPr>
+      <w:b/>
+      <w:sz w:val="28"/>
+    </w:rPr>
+  </w:pPr>
+  <w:r>
+    <w:rPr>
+      <w:rFonts w:hint="eastAsia"/>
+      <w:b/>
+    </w:rPr>
+    <w:t xml:space="preserve">             </w:t>
+  </w:r>
+  <w:r>
+    <w:rPr>
+      <w:rFonts w:hint="eastAsia"/>
+      <w:b/>
+      <w:sz w:val="28"/>
+    </w:rPr>
+    <w:t>&#25351;&#23548;&#25945;&#24072;</w:t>
+  </w:r>
+  <w:r w:rsidRPr="00CC05AC">
+    <w:rPr>
+      <w:rFonts w:hint="eastAsia"/>
+      <w:sz w:val="28"/>
+    </w:rPr>
+    <w:t xml:space="preserve"> </w:t>
+  </w:r>
+  <w:r w:rsidRPr="00CC05AC">
+    <w:rPr>
+      <w:rFonts w:hint="eastAsia"/>
+      <w:sz w:val="28"/>
+      <w:u w:val="single"/>
+    </w:rPr>
+    <w:t xml:space="preserve">                              </w:t>
+  </w:r>
+</w:p>
+
+
+--- P18 '             入学日期                               '
+<w:p xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:wpc="http://schemas.microsoft.com/office/word/2010/wordprocessingCanvas" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:wp14="http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:w10="urn:schemas-microsoft-com:office:word" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" xmlns:w15="http://schemas.microsoft.com/office/word/2012/wordml" xmlns:wpg="http://schemas.microsoft.com/office/word/2010/wordprocessingGroup" xmlns:wpi="http://schemas.microsoft.com/office/word/2010/wordprocessingInk" xmlns:wne="http://schemas.microsoft.com/office/word/2006/wordml" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape" w:rsidR="00B8781B" w:rsidRDefault="00B8781B">
+  <w:pPr>
+    <w:spacing w:line="420" w:lineRule="exact"/>
+    <w:rPr>
+      <w:b/>
+      <w:sz w:val="28"/>
+      <w:u w:val="single"/>
+    </w:rPr>
+  </w:pPr>
+  <w:r>
+    <w:rPr>
+      <w:rFonts w:hint="eastAsia"/>
+      <w:b/>
+    </w:rPr>
+    <w:t xml:space="preserve">             </w:t>
+  </w:r>
+  <w:r>
+    <w:rPr>
+      <w:rFonts w:hint="eastAsia"/>
+      <w:b/>
+      <w:sz w:val="28"/>
+    </w:rPr>
+    <w:t>&#20837;&#23398;&#26085;&#26399;</w:t>
+  </w:r>
+  <w:r>
+    <w:rPr>
+      <w:rFonts w:hint="eastAsia"/>
+      <w:b/>
+      <w:sz w:val="28"/>
+    </w:rPr>
+    <w:t xml:space="preserve"> </w:t>
+  </w:r>
+  <w:r w:rsidRPr="00CC05AC">
+    <w:rPr>
+      <w:rFonts w:hint="eastAsia"/>
+      <w:sz w:val="28"/>
+      <w:u w:val="single"/>
+    </w:rPr>
+    <w:t xml:space="preserve">                              </w:t>
+  </w:r>
+</w:p>
+
+
+--- P27 '填表日期       年       月        日'
+<w:p xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:wpc="http://schemas.microsoft.com/office/word/2010/wordprocessingCanvas" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:wp14="http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:w10="urn:schemas-microsoft-com:office:word" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" xmlns:w15="http://schemas.microsoft.com/office/word/2012/wordml" xmlns:wpg="http://schemas.microsoft.com/office/word/2010/wordprocessingGroup" xmlns:wpi="http://schemas.microsoft.com/office/word/2010/wordprocessingInk" xmlns:wne="http://schemas.microsoft.com/office/word/2006/wordml" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape" w:rsidR="00B8781B" w:rsidRDefault="00B8781B">
+  <w:pPr>
+    <w:jc w:val="center"/>
+    <w:rPr>
+      <w:sz w:val="24"/>
+    </w:rPr>
+  </w:pPr>
+  <w:r>
+    <w:rPr>
+      <w:rFonts w:hint="eastAsia"/>
+      <w:sz w:val="24"/>
+    </w:rPr>
+    <w:t>&#22635;&#34920;&#26085;&#26399;</w:t>
+  </w:r>
+  <w:r>
+    <w:rPr>
+      <w:rFonts w:hint="eastAsia"/>
+      <w:sz w:val="24"/>
+    </w:rPr>
+    <w:t xml:space="preserve">       </w:t>
+  </w:r>
+  <w:r>
+    <w:rPr>
+      <w:rFonts w:hint="eastAsia"/>
+      <w:sz w:val="24"/>
+    </w:rPr>
+    <w:t>&#24180;</w:t>
+  </w:r>
+  <w:r>
+    <w:rPr>
+      <w:rFonts w:hint="eastAsia"/>
+      <w:sz w:val="24"/>
+    </w:rPr>
+    <w:t xml:space="preserve">       </w:t>
+  </w:r>
+  <w:r>
+    <w:rPr>
+      <w:rFonts w:hint="eastAsia"/>
+      <w:sz w:val="24"/>
+    </w:rPr>
+    <w:t>&#26376;</w:t>
+  </w:r>
+  <w:r>
+    <w:rPr>
+      <w:rFonts w:hint="eastAsia"/>
+      <w:sz w:val="24"/>
+    </w:rPr>
+    <w:t xml:space="preserve">        </w:t>
+  </w:r>
+  <w:r>
+    <w:rPr>
+      <w:rFonts w:hint="eastAsia"/>
+      <w:sz w:val="24"/>
+    </w:rPr>
+    <w:t>&#26085;</w:t>
+  </w:r>
+</w:p>
+
+
+--- P31 '工作计划'
+<w:p xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:wpc="http://schemas.microsoft.com/office/word/2010/wordprocessingCanvas" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:wp14="http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:w10="urn:schemas-microsoft-com:office:word" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" xmlns:w15="http://schemas.microsoft.com/office/word/2012/wordml" xmlns:wpg="http://schemas.microsoft.com/office/word/2010/wordprocessingGroup" xmlns:wpi="http://schemas.microsoft.com/office/word/2010/wordprocessingInk" xmlns:wne="http://schemas.microsoft.com/office/word/2006/wordml" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape" w:rsidR="00B8781B" w:rsidRDefault="00B8781B">
+  <w:pPr>
+    <w:jc w:val="center"/>
+    <w:rPr>
+      <w:b/>
+      <w:sz w:val="28"/>
+    </w:rPr>
+  </w:pPr>
+  <w:r>
+    <w:rPr>
+      <w:rFonts w:hint="eastAsia"/>
+      <w:b/>
+      <w:sz w:val="28"/>
+    </w:rPr>
+    <w:lastRenderedPageBreak/>
+    <w:t>&#24037;&#20316;&#35745;&#21010;</w:t>
+  </w:r>
+</w:p>
+
+
+--- P34 '打印要求: B5纸打印，本页自成一页。'
+<w:p xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:wpc="http://schemas.microsoft.com/office/word/2010/wordprocessingCanvas" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:wp14="http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:w10="urn:schemas-microsoft-com:office:word" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" xmlns:w15="http://schemas.microsoft.com/office/word/2012/wordml" xmlns:wpg="http://schemas.microsoft.com/office/word/2010/wordprocessingGroup" xmlns:wpi="http://schemas.microsoft.com/office/word/2010/wordprocessingInk" xmlns:wne="http://schemas.microsoft.com/office/word/2006/wordml" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape" w:rsidR="00B8781B" w:rsidRDefault="005B7CAC">
+  <w:pPr>
+    <w:jc w:val="left"/>
+  </w:pPr>
+  <w:r>
+    <w:rPr>
+      <w:rFonts w:hint="eastAsia"/>
+    </w:rPr>
+    <w:t>&#25171;&#21360;&#35201;&#27714;</w:t>
+  </w:r>
+  <w:r>
+    <w:rPr>
+      <w:rFonts w:hint="eastAsia"/>
+    </w:rPr>
+    <w:t>: B5</w:t>
+  </w:r>
+  <w:r>
+    <w:rPr>
+      <w:rFonts w:hint="eastAsia"/>
+    </w:rPr>
+    <w:t>&#32440;&#25171;&#21360;&#65292;&#26412;&#39029;&#33258;&#25104;&#19968;&#39029;&#12290;</w:t>
+  </w:r>
+</w:p>
+
+
+=== table 1 value cell paragraph font ===
+R0: style=Normal pPr=<w:pPr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:wpc="http://schemas.microsoft.com/office/word/2010/wordprocessingCanvas" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:wp14="http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:w10="urn:schemas-microsoft-com:office:word" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" xmlns:w15="http://schemas.microsoft.com/office/word/2012/wordml" xmlns:wpg="http://schemas.microsoft.com/office/word/2010/wordprocessingGroup" xmlns:wpi="http://schemas.microsoft.com/office/word/2010/wordprocessingInk" xmlns:wne="http://schemas.microsoft.com/office/word/2006/wordml" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape">
+  <w:rPr>
+    <w:spacing w:val="60"/>
+  </w:rPr>
+</w:pPr>
+
+R1: style=Normal pPr=<w:pPr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:wpc="http://schemas.microsoft.com/office/word/2010/wordprocessingCanvas" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:wp14="http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:w10="urn:schemas-microsoft-com:office:word" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" xmlns:w15="http://schemas.microsoft.com/office/word/2012/wordml" xmlns:wpg="http://schemas.microsoft.com/office/word/2010/wordprocessingGroup" xmlns:wpi="http://schemas.microsoft.com/office/word/2010/wordprocessingInk" xmlns:wne="http://schemas.microsoft.com/office/word/2006/wordml" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape">
+  <w:rPr>
+    <w:spacing w:val="60"/>
+  </w:rPr>
+</w:pPr>
+
+R2: style=Normal pPr=<w:pPr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:wpc="http://schemas.microsoft.com/office/word/2010/wordprocessingCanvas" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:wp14="http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:w10="urn:schemas-microsoft-com:office:word" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" xmlns:w15="http://schemas.microsoft.com/office/word/2012/wordml" xmlns:wpg="http://schemas.microsoft.com/office/word/2010/wordprocessingGroup" xmlns:wpi="http://schemas.microsoft.com/office/word/2010/wordprocessingInk" xmlns:wne="http://schemas.microsoft.com/office/word/2006/wordml" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape">
+  <w:jc w:val="left"/>
+</w:pPr>
+
+R3: style=Normal pPr=<w:pPr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:wpc="http://schemas.microsoft.com/office/word/2010/wordprocessingCanvas" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:wp14="http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:w10="urn:schemas-microsoft-com:office:word" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" xmlns:w15="http://schemas.microsoft.com/office/word/2012/wordml" xmlns:wpg="http://schemas.microsoft.com/office/word/2010/wordprocessingGroup" xmlns:wpi="http://schemas.microsoft.com/office/word/2010/wordprocessingInk" xmlns:wne="http://schemas.microsoft.com/office/word/2006/wordml" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape">
+  <w:jc w:val="left"/>
+</w:pPr>
+
+R4: style=Normal pPr=<w:pPr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:wpc="http://schemas.microsoft.com/office/word/2010/wordprocessingCanvas" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:wp14="http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:w10="urn:schemas-microsoft-com:office:word" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" xmlns:w15="http://schemas.microsoft.com/office/word/2012/wordml" xmlns:wpg="http://schemas.microsoft.com/office/word/2010/wordprocessingGroup" xmlns:wpi="http://schemas.microsoft.com/office/word/2010/wordprocessingInk" xmlns:wne="http://schemas.microsoft.com/office/word/2006/wordml" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape">
+  <w:jc w:val="left"/>
+</w:pPr>
+
+
+=== table 0 cell fonts ===
+R0C0: style=Normal text='选 题 名 称' run_font=None sz=None
+R0C1: style=Normal text='选 题 名 称' run_font=None sz=None
+R0C2: style=Normal text='' run_font=None sz=None
+R0C4: style=Normal text='' run_font=None sz=None
+R1C0: style=Normal text='选题来源（公司实际项目、导师科研项目、自' run_font=None sz=None
+R1C1: style=Normal text='选题来源（公司实际项目、导师科研项目、自' run_font=None sz=None
+R1C2: style=Normal text='选题来源（公司实际项目、导师科研项目、自' run_font=None sz=None
+R1C4: style=Normal text='选题来源（公司实际项目、导师科研项目、自' run_font=None sz=None
+R2C0: style=Normal text='论文类型：在所属类型前划“”（只可填写一' run_font=None sz=None
+R2C1: style=Normal text='论文类型：在所属类型前划“”（只可填写一' run_font=None sz=None
+R2C2: style=Normal text='论文类型：在所属类型前划“”（只可填写一' run_font=None sz=None
+R2C4: style=Normal text='论文类型：在所属类型前划“”（只可填写一' run_font=None sz=None
+R3C0: style=Normal text='' run_font=None sz=None
+R3C1: style=Normal text='（1）工程项目开发' run_font=None sz=None
+R3C2: style=Normal text='（1）工程项目开发' run_font=None sz=None
+R3C4: style=Normal text='（2）软件策划与营销' run_font=None sz=None
+R4C0: style=Normal text='' run_font=None sz=None
+R4C1: style=Normal text='（3）其它' run_font=None sz=None
+R4C2: style=Normal text='（3）其它' run_font=None sz=None
+R4C4: style=Normal text='' run_font=None sz=None
+
+=== table 2/3 fonts ===
+T2: style=Normal text='何阶段' font=None sz=None
+T3: style=Normal text='导师对选题报告（就研究生对项目' font=None sz=None
+
+=== sections ===
+ 6624955 9361170

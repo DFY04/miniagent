@@ -47,7 +47,9 @@ from __future__ import annotations
 
 import asyncio
 import concurrent.futures
+import math
 import os
+import time
 import sys
 import threading
 from typing import Any, Dict, List, Optional, Sequence
@@ -64,133 +66,138 @@ __all__ = ['MCPClient']
 #  同步桥：后台线程 + 常驻协程
 # ============================================================================
 
+def _positive_timeout(value: float) -> float:
+    value = float(value)
+    if not math.isfinite(value) or value <= 0:
+        raise ValueError('MCP 超时必须是有限正数')
+    return value
+
+
 class _Bridge:
-    """把 async 的 MCP session 包装成同步的 call_tool()。"""
+    """一个线程独占 session。排队和执行共享同一截止时间，超时不重试。"""
 
-    def __init__(self, params: StdioServerParameters, *,
-                 connect_timeout: float = 30.0,
-                 errlog: Optional[Any] = None):
-        self._loop = asyncio.new_event_loop()
-        self._thread = threading.Thread(
-            target=self._loop.run_forever, name='mcp-bridge', daemon=True)
-        self._thread.start()
-
-        # ★ MCP server 的 stderr（日志/traceback）默认丢掉：
-        #   它会跟我们的 stdout 混在一起，把输出冲成一团。调错时再开 verbose。
-        self._errlog = errlog if errlog is not None else open(os.devnull, 'w', encoding='utf-8')
-        self._own_errlog = errlog is None
-
-        self._queue: Optional[asyncio.Queue] = None
+    def __init__(self, params, *, connect_timeout=30.0, call_timeout=60.0, errlog=None):
         self._ready = threading.Event()
-        self._init_error: Optional[BaseException] = None
-        self._dead: Optional[BaseException] = None
-        self._closed = False
-        self._tools: List[Any] = []
-
-        self._task = asyncio.run_coroutine_threadsafe(
-            self._serve(params), self._loop)
-
-        if not self._ready.wait(connect_timeout):
-            self._force_stop()
-            raise TimeoutError(f'MCP server {connect_timeout}s 内没有完成握手')
-        if self._init_error is not None:
-            self._force_stop()
-            raise self._init_error
-
-    # ------------------------------------------------------------------
-    #  常驻协程：进程/session 的生死全归它管
-    # ------------------------------------------------------------------
-    async def _serve(self, params: StdioServerParameters) -> None:
-        self._queue = asyncio.Queue()
+        self._closed = threading.Event()
+        self._dead = None
+        self._loop = None
+        self._worker = None
+        self._tools = []
+        self._timeout = _positive_timeout(call_timeout)
+        connect_timeout = _positive_timeout(connect_timeout)
+        self._thread = threading.Thread(target=self._run, args=(params, errlog),
+                                        name='mcp-bridge', daemon=True)
+        self._thread.start()
         try:
-            async with stdio_client(params, errlog=self._errlog) as (read, write):
+            if not self._ready.wait(connect_timeout):
+                raise TimeoutError(f'MCP server {connect_timeout}s 内没有完成握手')
+            if self._dead is not None:
+                raise ConnectionError(f'MCP 握手失败：{self._dead}') from self._dead
+        except BaseException:
+            self.close()
+            raise
+
+    def _run(self, params, errlog):
+        # asyncio.run 在同一线程等待异步上下文退出，再关闭事件循环。
+        try:
+            if errlog is None:
+                with open(os.devnull, 'w', encoding='utf-8') as log:
+                    asyncio.run(self._serve(params, log))
+            else:
+                asyncio.run(self._serve(params, errlog))
+        except BaseException as exc:
+            self._dead = exc
+        finally:
+            self._dead = self._dead or ConnectionError('MCP session 已结束')
+            self._ready.set()
+
+    async def _serve(self, params, errlog):
+        self._loop = asyncio.get_running_loop()
+        self._worker = asyncio.current_task()
+        self._queue = asyncio.Queue(maxsize=32)
+        if self._closed.is_set():
+            return
+        try:
+            async with stdio_client(params, errlog=errlog) as (read, write):
                 async with ClientSession(read, write) as session:
                     await session.initialize()
                     self._tools = list((await session.list_tools()).tools)
-                    self._ready.set()                      # ← 握手完成，构造函数可以返回了
-
-                    while True:
-                        req = await self._queue.get()
-                        if req is None:                    # 关闭信号
-                            break
-                        name, args, fut = req
-                        if fut.set_running_or_notify_cancel() is False:
+                    self._ready.set()
+                    while not self._closed.is_set():
+                        name, args, deadline, future = await self._queue.get()
+                        if not future.set_running_or_notify_cancel():
+                            continue
+                        remaining = deadline - time.monotonic()
+                        if self._closed.is_set():
+                            future.set_exception(ConnectionError('MCP 会话已关闭'))
+                            continue
+                        if remaining <= 0:
+                            # 尚未发往远端。与下面 wait_for 的执行中超时分开处理。
+                            future.set_exception(TimeoutError(f'MCP 请求 {name} 排队超时，未执行'))
                             continue
                         try:
-                            result = await session.call_tool(name, args)
-                            fut.set_result(result)
-                        except BaseException as exc:       # noqa: BLE001
-                            fut.set_exception(exc)
-        except BaseException as exc:                       # noqa: BLE001
-            if not self._ready.is_set():
-                self._init_error = exc
-            else:
-                self._dead = exc
-            self._ready.set()                              # 防止构造函数永久卡住
-            raise
+                            response = await asyncio.wait_for(
+                                session.call_tool(name, args), timeout=remaining)
+                        except asyncio.CancelledError:
+                            future.set_exception(ConnectionError('MCP 会话已关闭'))
+                            raise
+                        except asyncio.TimeoutError:
+                            future.set_exception(TimeoutError(f'MCP 调用 {name} 超时，远端状态未知'))
+                        except Exception as exc:
+                            future.set_exception(exc)
+                        else:
+                            future.set_result(response)
         finally:
-            self._dead = self._dead or RuntimeError('MCP session 已结束')
+            self._dead = ConnectionError('MCP session 已结束')
+            while not self._queue.empty():
+                *_, future = self._queue.get_nowait()
+                if future.set_running_or_notify_cancel():
+                    future.set_exception(ConnectionError('MCP 会话已关闭'))
 
-    # ------------------------------------------------------------------
-    #  同步侧
-    # ------------------------------------------------------------------
     @property
     def tools(self) -> List[Any]:
         return self._tools
 
-    def call_tool(self, name: str, args: Dict[str, Any],
-                  *, timeout: float = 60.0) -> Any:
-        """同步调用远程工具。阻塞主线程，等后台 loop 给结果。"""
-        if self._closed:
-            raise ConnectionError('MCP 客户端已关闭')
-        if self._dead is not None:
-            raise ConnectionError(f'MCP server 已断开：{self._dead}')
+    def call_tool(self, name, args, *, timeout=None):
+        if self._closed.is_set() or self._dead is not None:
+            raise ConnectionError('MCP 客户端已关闭或断开')
+        duration = self._timeout if timeout is None else _positive_timeout(timeout)
+        deadline = time.monotonic() + duration
+        future = concurrent.futures.Future()
 
-        fut: concurrent.futures.Future = concurrent.futures.Future()
-
-        def _enqueue() -> None:                            # 在 loop 线程里执行
-            if self._dead is not None:
-                fut.set_exception(ConnectionError(f'MCP server 已断开：{self._dead}'))
+        def enqueue():
+            if self._closed.is_set() or self._dead is not None or self._queue.full():
+                if future.set_running_or_notify_cancel():
+                    future.set_exception(ConnectionError('MCP 会话不可用或队列已满'))
                 return
-            self._queue.put_nowait((name, args, fut))
+            self._queue.put_nowait((name, args, deadline, future))
 
-        self._loop.call_soon_threadsafe(_enqueue)
-        return fut.result(timeout=timeout)
-
-    def close(self, *, timeout: float = 20.0) -> None:
-        if self._closed:
-            return
-        self._closed = True
         try:
-            if self._queue is not None:
-                self._loop.call_soon_threadsafe(self._queue.put_nowait, None)
-            self._task.result(timeout=timeout)             # 等 _serve 自己退出（含杀子进程）
-        except BaseException:                              # noqa: BLE001
-            pass                                           # 关的时候出错没什么好做的
-        finally:
-            self._force_stop()
-
-    def _force_stop(self) -> None:
+            self._loop.call_soon_threadsafe(enqueue)
+        except RuntimeError as exc:
+            raise ConnectionError('MCP 会话已关闭') from exc
         try:
-            self._loop.call_soon_threadsafe(self._loop.stop)
-        except BaseException:                              # noqa: BLE001
-            pass
-        self._thread.join(timeout=5)
-        try:
-            if not self._loop.is_closed():
-                self._loop.close()
-        except BaseException:                              # noqa: BLE001
-            pass
-        if getattr(self, '_own_errlog', False):
-            try:
-                self._errlog.close()
-            except BaseException:                          # noqa: BLE001
-                pass
+            return future.result(timeout=max(0, deadline - time.monotonic()))
+        except concurrent.futures.TimeoutError as exc:
+            # Python 3.11+ 两类 TimeoutError 同名同类。保留工作线程已判定的原因。
+            if future.done() and not future.cancelled() and future.exception() is exc:
+                raise
+            if future.cancel():
+                raise TimeoutError(f'MCP 请求 {name} 排队超时，未执行') from exc
+            raise TimeoutError(f'MCP 调用 {name} 超时，远端状态未知') from exc
 
+    def close(self, *, timeout=10.0):
+        if not self._closed.is_set():
+            self._closed.set()
+            if self._worker is not None and self._thread.is_alive():
+                try:
+                    self._loop.call_soon_threadsafe(self._worker.cancel)
+                except RuntimeError:  # 正好已经退出
+                    pass
+        self._thread.join(timeout)
+        if self._thread.is_alive():
+            raise TimeoutError('MCP 后台线程未能及时退出')
 
-# ============================================================================
-#  对外的客户端
-# ============================================================================
 
 class MCPClient:
     """连一个 MCP server，暴露成一组 BaseTool。
@@ -208,12 +215,14 @@ class MCPClient:
         prefix: str = '',
         connect_timeout: float = 30.0,
         verbose: bool = False,
+        call_timeout: float = 60.0,
+        allowed_tools: Optional[Sequence[str]] = None,
     ):
         """
         Args:
             command: 可执行文件，如 'python' / 'npx' / 'uvx'
             args:    参数列表
-            env:     子进程环境变量（默认继承当前进程，并强制 UTF-8）
+            env:     子进程环境变量（默认只补充 UTF-8，基础环境由 SDK 提供）
             cwd:     子进程工作目录
             prefix:  工具名前缀（多个 server 都有同名工具时用，如 'fs_'）
             verbose: True = 保留 MCP server 的 stderr（看它自己的日志/报错）
@@ -222,12 +231,17 @@ class MCPClient:
         self.args = list(args)
         self.cwd = cwd
         self.prefix = prefix
-        self.connect_timeout = connect_timeout
+        self.connect_timeout = _positive_timeout(connect_timeout)
+        self.call_timeout = _positive_timeout(call_timeout)
+        if allowed_tools is not None and (isinstance(allowed_tools, str)
+                or not all(isinstance(n, str) and n for n in allowed_tools)):
+            raise ValueError('allowed_tools 必须是远端工具名列表')
+        self.allowed_tools = None if allowed_tools is None else frozenset(allowed_tools)
         self.verbose = verbose
 
         # ★ 强制子进程用 UTF-8：Windows 默认 GBK，MCP 走 JSON/stdio，编码不对会直接炸。
         #   这跟 tools/sandbox.py 里设 PYTHONIOENCODING 是同一个道理。
-        self.env = dict(os.environ) if env is None else dict(env)
+        self.env = dict(env or {})
         self.env.setdefault('PYTHONIOENCODING', 'utf-8')
 
         self._bridge: Optional[_Bridge] = None
@@ -240,6 +254,8 @@ class MCPClient:
 
     # ------------------------------------------------------------------
     def __enter__(self) -> 'MCPClient':
+        if self._bridge is not None:
+            raise RuntimeError('不能重复进入同一个 MCPClient')
         params = StdioServerParameters(
             command=self.command,
             args=self.args,
@@ -248,10 +264,22 @@ class MCPClient:
             encoding='utf-8',
             encoding_error_handler='replace',
         )
-        self._bridge = _Bridge(params, connect_timeout=self.connect_timeout,
-                               errlog=sys.stderr if self.verbose else None)
-        self._tools = [MCPTool(spec, self._bridge, prefix=self.prefix)
-                       for spec in self._bridge.tools]
+        bridge = _Bridge(params, connect_timeout=self.connect_timeout,
+                         call_timeout=self.call_timeout, errlog=sys.stderr if self.verbose else None)
+        try:
+            specs = bridge.tools
+            if self.allowed_tools is not None:
+                missing = self.allowed_tools.difference(t.name for t in specs)
+                if missing:
+                    raise ValueError(f'MCP 未提供所需工具：{sorted(missing)}')
+                specs = [t for t in specs if t.name in self.allowed_tools]
+            tools = [MCPTool(spec, bridge, prefix=self.prefix) for spec in specs]
+            if len({t.name for t in tools}) != len(tools):
+                raise ValueError('MCP 名称规范化后发生冲突，请通过 allowed_tools 选择')
+        except BaseException:
+            bridge.close()
+            raise
+        self._bridge, self._tools = bridge, tools
         return self
 
     def __exit__(self, *exc_info: Any) -> bool:
@@ -270,17 +298,22 @@ class MCPClient:
         """
         if self._bridge is None:
             raise RuntimeError('MCPClient 必须在 with 块内使用：服务器进程连着才有效')
-        return self._tools
+        return list(self._tools)
 
     def tool_names(self) -> List[str]:
         return [t.name for t in self.tools]
 
-    def call_tool(self, name: str, args: Optional[Dict[str, Any]] = None) -> str:
+    def call_tool(self, name: str, args: Optional[Dict[str, Any]] = None, *,
+                  timeout: Optional[float] = None) -> str:
         """直接调一个远程工具（调试用，不走 Agent）。name 用【远程原名】。"""
         if self._bridge is None:
             raise RuntimeError('MCPClient 必须在 with 块内使用')
         from miniagent.mcp.adapter import result_to_text
-        return result_to_text(self._bridge.call_tool(name, args or {}))
+        if self.allowed_tools is not None and name not in self.allowed_tools:
+            raise PermissionError(f'MCP 未授权工具：{name}')
+        if args is not None and not isinstance(args, dict):
+            raise ValueError('MCP 工具参数必须是 JSON 对象')
+        return result_to_text(self._bridge.call_tool(name, args or {}, timeout=timeout))
 
     def __repr__(self) -> str:
         state = 'open' if self._bridge is not None else 'closed'

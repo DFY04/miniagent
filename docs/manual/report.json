@@ -1,0 +1,62 @@
+{
+  "mode": "offline",
+  "total": 11,
+  "passed": 11,
+  "rows": [
+    {
+      "name": "重复调用与 JSON 键顺序",
+      "ok": true,
+      "detail": "3 次请求，执行 2 次，loop"
+    },
+    {
+      "name": "交替循环 ABABAB",
+      "ok": true,
+      "detail": "6 次请求，执行 5 次，loop"
+    },
+    {
+      "name": "整批工具配额",
+      "ok": true,
+      "detail": "预算 1 次，整批请求 2 次，实际执行 0 次，tool_budget"
+    },
+    {
+      "name": "重复写入后恢复原文件",
+      "ok": true,
+      "detail": "写入 V1 → V2 → V2，结束 loop，最终文件 V0，历史剩 1 条"
+    },
+    {
+      "name": "回滚新建文件",
+      "ok": true,
+      "detail": "写入 V1 → V2 → V2，结束 loop，最终文件 不存在，历史剩 1 条"
+    },
+    {
+      "name": "拒绝写入",
+      "ok": true,
+      "detail": "写入 0 次，结束 rejected，最终文件 V0，历史剩 1 条"
+    },
+    {
+      "name": "阻止中止文案误计分",
+      "ok": true,
+      "detail": "期望 3，收到「[已达到最大步数 3，任务中止]」，判分 max_steps"
+    },
+    {
+      "name": "长结果压缩与多工具配对",
+      "ok": true,
+      "detail": "本地估算 10029 → 128 tokens，保留 2 个结果"
+    },
+    {
+      "name": "沙箱正常计算",
+      "ok": true,
+      "detail": "预期 ok，实际 ok，55"
+    },
+    {
+      "name": "沙箱执行前拒绝",
+      "ok": true,
+      "detail": "预期 rejected，实际 rejected，第 1 行：禁止 import 模块 `os`"
+    },
+    {
+      "name": "MCP 工具与错误回传",
+      "ok": true,
+      "detail": "实连本地 stdio，白名单 True，求和 95.0，错误已标记 True"
+    }
+  ]
+}

@@ -5,6 +5,14 @@ from miniagent.core.hooks import ControlFlowSignal, EventType
 class BudgetExceeded(ControlFlowSignal): ...
 
 
+def _token_count(usage: dict, *names: str) -> int | None:
+    for name in names:
+        count = usage.get(name)
+        if type(count) is int and count >= 0:
+            return count
+    return None
+
+
 class Budget:
     def __init__(self, max_steps=None, max_tokens=None, max_cost_usd=None, price_per_1k=0.0014):
         self.max_steps, self.max_tokens, self.max_cost_usd = max_steps, max_tokens, max_cost_usd
@@ -49,7 +57,17 @@ class Budget:
         # ★ 修：先算【本次增量】，再用增量算钱。
         #   原来写的是 self.used_tokens（累计值）—— 等于把前面的量反复算进去，
         #   成本会呈平方级偏高（调用 3 次偏 2 倍，100 次偏约 50 倍）。
-        n = self._pending_input_tokens + estimate_tokens(text)  # 输入 + 输出
+        # 优先用本次请求返回的真实用量。只有缺失的部分才按文本长度估算。
+        extra = getattr(reply, 'extra', None)
+        usage = extra.get('usage') if isinstance(extra, dict) else None
+        if not isinstance(usage, dict):
+            usage = {}
+        n = _token_count(usage, 'total_tokens')
+        if n is None:
+            inp = _token_count(usage, 'input_tokens', 'prompt_tokens')
+            out = _token_count(usage, 'output_tokens', 'completion_tokens')
+            n = ((self._pending_input_tokens if inp is None else inp)
+                 + (estimate_tokens(text) if out is None else out))
         self._pending_input_tokens = 0
         self.used_tokens += n
         self.used_cost += n / 1000 * self.price_per_1k
