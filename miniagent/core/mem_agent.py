@@ -11,21 +11,27 @@ emit 事件：tracer / budget / retry / approval / rollback 这些横切能力�
     TOOL_START  → 每次执行工具之前
     TOOL_END    → 工具返回之后
     STEP_END    → 一步结束
-    RUN_END     → 任务结束（done / max_steps）
+    RUN_END     → 任务结束和终止原因
 """
 from __future__ import annotations
 
 from typing import Dict, Iterator, List, Optional, Union
 
 import time
-from miniagent.memory.vector_store import DashScopeChromaRAG
-from miniagent.core.hooks import ApprovalRejected, EventType
+from miniagent.core.context import estimate_tokens
+from miniagent.core.hooks import ApprovalRejected, EventBus, EventType
 from miniagent.core.message import FunctionCall, Message
 from miniagent.core.tool import TOOL_REGISTRY, BaseTool
 
 from miniagent.memory.short_term import ShortTermMemory
-from miniagent.runtime.budget import BudgetExceeded, Budget  # ★ P06：预算超限的异常（ControlFlowSignal）
+from miniagent.runtime.budget import BudgetExceeded
 from miniagent.runtime.retry import LoopDetected, with_retry  # ★ P07：重试 + 死循环检测
+
+
+class CheckpointError(RuntimeError):
+    """存档或恢复不完整，不能把本次任务报告为成功。"""
+
+
 class Agent:
     """一个最小的工具调用 Agent（带 hooks）。
 
@@ -51,16 +57,23 @@ class Agent:
         ckpt=None,                               # ★ P10：检查点（不传 = 不存档、不回滚）
         rollback_gate=None,                      # ★ P10：回滚决策来源（不传 = 不问、不回滚）
         max_rollbacks: int = 3,                  # ★ P10：最多回滚几次（防"滚回开头又跑一遍"）
-
+        max_tool_calls: Optional[int] = None,
+        rollback_on_abort: bool = False,
     ):
-        self.approve=approve
-        self.mem=mem
+        if rollback_on_abort and ckpt is None:
+            raise ValueError('自动回滚需要 Checkpoint 和独立工作目录')
+        if max_tool_calls is not None and max_tool_calls < 0:
+            raise ValueError('max_tool_calls 必须非负')
+        self.rollback_on_abort = rollback_on_abort
+        self.max_tool_calls = max_tool_calls
+        self.approve = approve
+        self.mem = mem
         self.llm = llm
         self.system_message = system_message
         self.max_steps = max_steps
-        self.bus = bus
-        self.budget=budget
-        self.rag=rag# ★ 新增
+        self.bus = bus if bus is not None or budget is None else EventBus()
+        self.budget = budget
+        self.rag = rag
         self.loop_detector = loop_detector       # ★ P07：只要有 .check(tool_name, args) 就行（鸭子类型）
         self.max_retries = max_retries
         self.base_delay = base_delay
@@ -72,8 +85,11 @@ class Agent:
         self.tool_map: Dict[str, BaseTool] = {}
         for t in (tools or []):
             self.register_tool(t)
-        if self.mem is not None and self.system_message:
-            self.mem.add(Message.system(self.system_message))
+        # ★ 注意：system_message 不在这里处理了。
+        #   以前是 `if self.mem is not None: self.mem.add(Message.system(...))`，
+        #   后果是不传 mem 时这句提示词被【静默丢弃】，模型根本看不到
+        #   （bfcl 评测 Agent(llm=llm, system_message='...') 就踩了这个坑）。
+        #   现在统一在 run() 里注入，和 core/agent.py、core/hooks_agent.py 一致。
         if self.rag is not None:                 # ★ 判空：不传 rag 就不建库
             self.rag.add_documents()
         if self.budget is not None and self.bus is not None:
@@ -109,242 +125,200 @@ class Agent:
         if self.bus:
             self.bus.emit(event_type, **data)
 
-    # ---------------- 主循环 ----------------
+    def _history(self, messages, docs):
+        """仅在送给模型的副本上压缩，并为外部指令和参考资料预留空间。"""
+        reference = ''
+        if docs:
+            reference = '参考资料：\n' + '\n'.join(f'[{i}] {d}' for i, d in enumerate(docs, 1))
+        if isinstance(self.mem, ShortTermMemory):
+            reserved = estimate_tokens(self.system_message) + estimate_tokens(reference)
+            history = self.mem.build(reserved_tokens=reserved)
+        elif self.mem is not None:
+            history = self.mem.build()
+        else:
+            history = list(messages)
+        instructions = [m.content for m in history if m.role == 'system']
+        if not instructions and self.system_message:
+            instructions.append(self.system_message)
+        if reference:
+            instructions.append(reference)
+        if instructions:
+            return [Message.system('\n\n'.join(instructions)),
+                    *(m for m in history if m.role != 'system')]
+        return history
+
+    def _rollback(self, target: int) -> None:
+        step = self.ckpt.step
+        try:
+            self.ckpt.rollback(target)
+        except Exception as exc:
+            self._emit(EventType.CKPT_ERROR, where='rollback', error=str(exc), target=target)
+            raise CheckpointError(f'回滚到第 {target} 步失败，需检查文件和快照：{exc}') from exc
+        self._emit(EventType.ROLLBACK, step=step, target=target)
+
     def run(self, messages: List[Message]) -> Iterator[Message]:
-        """跑一次任务。逐个 yield 本轮新产生的消息。"""
-        self._emit(EventType.RUN_START)                                    # ★ 1
-
-        # ★ P10：先把“谁是被回滚的那份上下文”绑好。
-        #   有 mem → 上下文就是 mem 内部那个 list（模型看的就是它）；
-        #   没 mem → 上下文就是 run() 传进来的那个 list。
-        #   Checkpoint 回滚时是【原地】截断这个 list（messages[:] = kept），
-        #   所以只要两边指向同一个对象，回滚就是“真删了”。
+        """一次任务的生命周期。中止原因同时提供给事件订阅者和消息消费者。"""
+        messages = list(messages)
+        start = 0
         if self.ckpt is not None:
-            self.ckpt.bind(self.mem.message if self.mem is not None else messages)
+            history = self.mem.message if self.mem is not None else messages
+            # 上轮最终回答没有工具日志，也要避免误删。新旧工作目录都按实际进度起步。
+            prior = max((m.step + 1 for m in history if m.step is not None), default=0)
+            start = max(self.ckpt.next_step(), prior)
+            self.ckpt.bind(history)
+            self.ckpt.begin_step(start)
+        self._emit(EventType.RUN_START)
+        try:
+            outcome = yield from self._run_steps(messages, start)
+        except (Exception, KeyboardInterrupt, GeneratorExit):
+            # 生成器被显式关闭、模型报错或用户中断，也走同一套清理逻辑。
+            try:
+                if self.rollback_on_abort:
+                    self._rollback(start)
+            except CheckpointError:
+                self._emit(EventType.RUN_END, reason='checkpoint_error')
+                raise
+            self._emit(EventType.RUN_END, reason='exception')
+            raise
 
-        # ★ P07：新的一轮任务 → 把“重复调用”的窗口清空（不复位的话，上一轮的记录会算到这一轮）。
-        #   注意 LoopDetector 【不需要 attach(bus)】—— 它是由下面主循环直接调用的，
-        #   不像 Budget 那样靠订阅事件来记账。所以这里直接 reset 就行。
+        if outcome is None:
+            self._emit(EventType.RUN_END, reason='done')
+            return
+        if self.rollback_on_abort:
+            try:
+                self._rollback(start)
+                outcome.extra['rolled_back_to'] = start
+                outcome.content += f' 已撤销本轮已登记的文件改动，回到第 {start} 步之前。'
+            except CheckpointError as exc:
+                outcome = Message.stopped('checkpoint_error', f'{outcome.content} {exc}')
+        self._emit(EventType.RUN_END, reason=outcome.extra['stop_reason'])
+        yield outcome
+
+    def _run_steps(self, messages, start):
         if self.loop_detector is not None:
             self.loop_detector.reset()
-
-        # ---- 长期记忆：一轮只检索一次（留在循环外，省 API）----
-        # ★ 埋点必须贴着检索走：检索挪到哪儿，RAG_START / RAG_END 就跟着挪到哪儿。
-        #   留在循环里会变成"假情报"：① max_steps=0 时检索发生了却一个事件都不发；
-        #   ② 就算发出来，也是在检索已经结束之后才补发，时序是错的。
         query = messages[-1].content if messages else ''
         self._emit(EventType.RAG_START, query=query)
-        docs: List[str] = []
-        if self.rag is not None and query:
-            try:
-                rag_reply = self.rag.search(query) if (self.rag and query) else {}
-            except Exception as e:
-                self._emit(EventType.RAG_END, query=query, hits=0, error=str(e))
-                rag_reply = {}
-            docs = (rag_reply.get('documents') or [[]])[0]
+        docs = []
+        try:
+            if self.rag is not None and query:
+                docs = (self.rag.search(query).get('documents') or [[]])[0]
+        except Exception as exc:
+            self._emit(EventType.RAG_END, query=query, hits=0, error=str(exc))
+        else:
+            self._emit(EventType.RAG_END, query=query, hits=len(docs))
 
-        self._emit(EventType.RAG_END, query=query, hits=len(docs))
-
-        for m in messages:
-            if self.mem is not None:             # ★ 判空
-                self.mem.add(m)
-
-        # ★ P10：循环从 for 换成 while —— 因为回滚要求 step 【能被改小】。
-        #   for step in range(n)：step 的所有权在 range，回滚后下一轮它又被赋回递增的值，
-        #                        等于白回滚。
-        #   while：step 的所有权在我们手里，回滚后 step = ckpt.step 就真的拨回去了。
-        #   （ckpt 不传时 start=0，行为和原来的 range(max_steps) 完全一致。）
-        step = self.ckpt.step if self.ckpt is not None else 0
-        # ★ 上限写成 start + max_steps（而不是裸的 max_steps）：
-        #   这样“重启继续跑”也能再跑满 max_steps 步，
-        #   和 checkpoint.py 文档里的 range(start, start + max_steps) 对齐。
-        #   另：end 在循环前定死，所以“回滚重跑”也是要花预算的 —— 不会因为回滚而白送步数。
-        end = step + self.max_steps
-        rollbacks = 0
-        while step < end:
-            # ★ P10：唯一时钟 —— 把循环变量照进 Checkpoint。
-            #   必须在【这一轮任何 snapshot_file 之前】调：snapshot 用 ckpt.step 决定存到
-            #   哪个 step-XXXX 目录，照晚了这一轮的文件会存进上一轮的目录。
+        if self.mem is not None:
+            for message in messages:
+                self.mem.add(message)
+        remember = self.mem.add if self.mem is not None else messages.append
+        step = start
+        rollbacks = tool_count = 0
+        # 逻辑步号允许回退，模型轮数和工具次数始终单调增加。
+        for _ in range(self.max_steps):
             if self.ckpt is not None:
                 self.ckpt.begin_step(step)
-
-            # ---- ★ P06 预算闸门：每一步【动手之前】先查账 ----
-            # 为什么放"事前"而不是"事后"：事后才发现超限，这一步的钱已经花掉了。
-            # 为什么 try 在循环里（而不是包住整个 for）：
-            #   ① 现在 Budget 只在 check() 里抛，循环里这一处就够；
-            #   ② 不用把整个循环体再缩进一层，diff 最小。
-            #   以后若改成"在事件回调里直接抛"，就得把 try 提到 for 外面 ——
-            #   BudgetExceeded 继承了 ControlFlowSignal，能穿过事件总线的异常隔离。
-
             if self.budget is not None:
                 try:
                     self.budget.check()
-                except BudgetExceeded as e:
-                    self._emit(EventType.RUN_END, reason='budget')     # ★ 优雅中止，带上原因
-                    yield Message.assistant(f'[已超出预算，任务中止] {e}')
-                    return
+                except BudgetExceeded as exc:
+                    return Message.stopped('budget', f'[已超出预算，任务中止] {exc}')
 
-            # ★ 修正：DashScope 只允许【一条】system，且必须在最前面。
-            #   实测报错：must contain no more than one system message
-            #   所以不能 self.mem.add(Message.system(...)) 再插一条，
-            #   而是把资料【并进原来那条 system】（新建 Message，不改原对象！）
-            history = self.mem.build() if self.mem is not None else list(messages)
-            if docs:
-                text = '\n'.join(f'[{i}] {d}' for i, d in enumerate(docs, 1))
-                block = f'参考资料：\n{text}'
-                if history and history[0].role == 'system':
-                    history = [Message.system(f'{history[0].content}\n\n{block}'), *history[1:]]
-                else:
-                    history = [Message.system(block), *history]
-            # ★ 带上 messages=history：这是本轮真正发给模型的输入 prompt，
-            #   Budget 订阅 LLM_START 靠它记【输入 token】（LLM_END 只带了输出）。
+            history = self._history(messages, docs)
             self._emit(EventType.LLM_START, step=step, messages=history)
-            # ★ 2
-            # ★ P07 重试：LLM 调用是“偶发失败”概率最高的地方（限流/超时/5xx）。
-            #   fn 写成【零参数的 lambda】——这样 with_retry 不用管被调用者有多少种参数形状。
-            #   ⚠️ mem.add(reply) 必须在【重试成功之后】才执行（就是下面那行）：
-            #      否则失败的那几次也会被塞进对话历史。
             reply = with_retry(
                 lambda: self.llm.chat(history, tools=self.tool_schemas),
-                max_retries=self.max_retries,
-                base_delay=self.base_delay,
-                sleep=self.sleep,
-                on_retry=self._on_llm_retry,
+                max_retries=self.max_retries, base_delay=self.base_delay,
+                sleep=self.sleep, on_retry=self._on_llm_retry,
             )
-            reply.step = step            # ★ 盖上步号（在 mem.add / yield / LLM_END 之前）
-            if self.mem is not None:                 # ★ 判空
-                self.mem.add(reply)
+            reply.step = step
+            self._emit(EventType.LLM_END, reply=reply)
+            remember(reply)
             yield reply
-            self._emit(EventType.LLM_END, reply=reply)                     # ★ 3
+            calls = reply.calls
+            if not calls:
+                return None
 
-            if not reply.function_call:
-                self._emit(EventType.RUN_END, reason='done')               # ★ 4
-                return  # 没有工具调用 -> 任务结束
+            # 整批检查数量，不能先写了一半才发现本轮预算不足。
+            if self.max_tool_calls is not None and tool_count + len(calls) > self.max_tool_calls:
+                return Message.stopped('tool_budget', f'[工具调用上限 {self.max_tool_calls}，本批未执行]')
+            for fc in calls:
+                try:
+                    if self.loop_detector is not None:
+                        self.loop_detector.check(fc.name, fc.arguments)
+                    tool = self.tool_map.get(fc.name)
+                    self._emit(EventType.TOOL_START, name=fc.name, args=fc.arguments,
+                               requires_approval=getattr(tool, 'requires_approval', False))
+                    tool_count += 1
+                    observation = self._execute(fc)
+                except ApprovalRejected as exc:
+                    return Message.stopped('rejected', f'[操作被拒绝] {exc}')
+                except LoopDetected as exc:
+                    return Message.stopped('loop', f'[检测到重复调用，已中止] {exc}')
+                except CheckpointError as exc:
+                    return Message.stopped('checkpoint_error', f'[存档失败] {exc}')
+                self._emit(EventType.TOOL_END, name=fc.name, result=observation)
+                result = Message.function(name=fc.name, content=observation, step=step)
+                remember(result)
+                yield result
+            self._emit(EventType.STEP_END, step=step)
 
-            tool_name = reply.function_call.name
-            try:
-                # ★ P09：TOOL_START 必须带上 args —— 审批闸门要看到“要执行什么”
-                #   才能判危险词（DROP/rm…）。只带 name 的话审批永远看不到参数。
-                self._emit(EventType.TOOL_START, name=tool_name,
-                           args=reply.function_call.arguments)              # ★ 5
-            except ApprovalRejected as e:                                   # 审批订阅者拦下来了
-                self._emit(EventType.RUN_END, reason='rejected')
-                yield Message.assistant(f'[操作被拒绝] {e}')
-                return
-            # ★ P07 止损：_execute 里会先问一句“这个工具 + 这组参数是不是刚来过”，
-            #   连着来太多次就抛 LoopDetected —— 在这里接住，优雅收尾。
-            try:
-                observation = self._execute(reply.function_call)
-            except LoopDetected as e:
-                self._emit(EventType.RUN_END, reason='loop')
-                yield Message.assistant(
-                    f'[检测到重复调用，已中止] {e}。\n'
-                    f'同一个工具用相同参数重复调用不会得到新结果，'
-                    f'请换参数、换工具，或直接回答用户。'
-                )
-                return
-            self._emit(EventType.TOOL_END, name=tool_name, result=observation)   # ★ 6
-
-            fn_msg = Message.function(name=tool_name, content=observation, step=step)
-            if self.mem is not None:                 # ★ 判空
-                self.mem.add(fn_msg)
-            yield fn_msg
-            self._emit(EventType.STEP_END, step=step)                      # ★ 7
-
-            # ★ P10：回滚闸门 —— 每步结束后问一句“要不要回去”。
-            #   为什么放在最后而不是开头：这一步已经完整做完了（想→做→观察），
-            #   现在再问“这一步要吗”，用户的判断才有完整信息。
             if self.ckpt is not None and self.rollback_gate is not None:
-                target = self.rollback_gate.decide(step)   # None = 不回滚；
-                if target is not None:                     # ★ 必须 is None，0 是合法目标
+                target = self.rollback_gate.decide(step)
+                if target is not None:
+                    if self.rollback_on_abort and target < start:
+                        return Message.stopped('checkpoint_error', '自动回滚模式不允许撤销更早的任务。')
                     rollbacks += 1
                     if rollbacks > self.max_rollbacks:
-                        # ★ 回滚预算：回滚把 step 拨小，理论上可以“滚回开头 → 又跑一遍”
-                        #   永远不结束。死循环检测（P07）拦的是“工具重复调用”，
-                        #   拦不住这个。所以单独给一条上限。
-                        self._emit(EventType.RUN_END, reason='rollback_budget')
-                        yield Message.assistant(
-                            f'[回滚次数已达上限 {self.max_rollbacks}，任务中止]'
-                        )
-                        return
-                    self._emit(EventType.ROLLBACK, step=step, target=target)
-                    self.ckpt.rollback(target)             # 两个世界一起回去
-                    step = self.ckpt.step                  # ★ 时钟拨回，下一轮从这里重跑
-                    continue                               # ★ 不走 step += 1：否则就白回滚了
+                        return Message.stopped('rollback_budget',
+                                               f'[回滚次数已达上限 {self.max_rollbacks}，任务中止]')
+                    try:
+                        self._rollback(target)
+                    except CheckpointError as exc:
+                        return Message.stopped('checkpoint_error', str(exc))
+                    step = target
+                    continue
+            step += 1
+        return Message.stopped('max_steps', f'[已达到最大步数 {self.max_steps}，任务中止]')
 
-            step += 1                                      # 正常推进（while 的步长归我们管）
-
-        # 步数用尽仍未结束
-        self._emit(EventType.RUN_END, reason='max_steps')
-        yield Message.assistant(f'[已达到最大步数 {self.max_steps}，任务中止]')
-
-    # ---------------- 重试的埋点 ----------------
     def _on_llm_retry(self, attempt: int, wait: float, err: BaseException) -> None:
-        """with_retry 每次准备重试时都会调这里（相当于“退回重试”的喉兵）。"""
         self._emit(EventType.LLM_RETRY, attempt=attempt, wait=wait, error=str(err))
 
-    # ---------------- ★ P10：工具调用的两个接线点 ----------------
-    def _snapshot_writes(self, tool, args) -> None:
-        """动手【之前】让 Checkpoint 把会被改的文件存一份。
-
-        存哪些？听工具自己的声明（BaseTool.declare_writes）。
-        Agent 看不懂参数，也没有必要看懂 —— 它只负责在正确的时机调一下。
-        """
+    def _snapshot_writes(self, tool, args) -> bool:
         if self.ckpt is None:
-            return
+            return True
         try:
-            paths = tool.declare_writes(args)     # 只算路径，不写文件
-        except Exception as e:                    # noqa: BLE001
-            # ★ 存档失败不能把主循环打断 —— 少存一次档，代价只是“这一步回不去”，
-            #   而抛出去就是整个任务崩掉（反正回滚本来也只是“降低代价”的手段）。
-            #   ★ 这里发的是专门的 CKPT_ERROR，【不能】借 TOOL_START：
-            #     审批闸门（P09）订阅的就是 TOOL_START，借它发会把审批触发两次。
-            self._emit(EventType.CKPT_ERROR, name=tool.name,
-                       args=args, error=f'{type(e).__name__}: {e}',
-                       where='declare_writes')
-            return
-        for p in paths or []:
+            paths = list(tool.declare_writes(args) or [])
+        except Exception as exc:
+            self._emit(EventType.CKPT_ERROR, name=tool.name, error=str(exc), where='declare_writes')
+            if self.rollback_on_abort:
+                raise CheckpointError(f'{tool.name} 无法声明写入范围，已阻止执行') from exc
+            return False
+        for path in paths:
             try:
-                self.ckpt.snapshot_file(p)
-            except Exception as e:                # noqa: BLE001
-                self._emit(EventType.CKPT_ERROR, name=tool.name, path=str(p),
-                           error=f'{type(e).__name__}: {e}', where='snapshot_file')
-
-    def _log_tool_call(self, name: str, args, observation: str) -> None:
-        """动手【之后】记一笔账：这一步调了什么、得到什么。
-
-        只记账，不推进时钟（ckpt.step 由 begin_step 统一给）。
-        失败也要记 —— “工具报了错”正是最可能需要回滚的场景。
-        """
-        if self.ckpt is None:
-            return
-        try:
-            self.ckpt.log_tool_call(name, args, observation)
-        except Exception as e:                    # noqa: BLE001
-            self._emit(EventType.CKPT_ERROR, name=name,
-                       error=f'{type(e).__name__}: {e}', where='log_tool_call')
+                self.ckpt.snapshot_file(path)
+            except Exception as exc:
+                self._emit(EventType.CKPT_ERROR, name=tool.name, path=str(path),
+                           error=str(exc), where='snapshot_file')
+                raise CheckpointError(f'{tool.name} 快照失败，已阻止执行：{exc}') from exc
+        return True
 
     def _execute(self, fc: FunctionCall) -> str:
-        """执行一次工具调用，任何异常都转成字符串 observation（不中断 run）。"""
-        # ★ P07 死循环闸门：必须放在【try 外面】！
-        #   放进下面那个 try 就会被 `except Exception` 吞掉 → 止损静默失效
-        #   （LoopDetected 是 ControlFlowSignal，而它就是 Exception 的子类）。
-        if self.loop_detector is not None:
-            self.loop_detector.check(fc.name, fc.arguments)
-
-        if fc.name not in self.tool_map:
-            return f'错误：没有名为 `{fc.name}` 的工具。可用工具：{list(self.tool_map)}'
-        tool = self.tool_map[fc.name]
-        self._snapshot_writes(tool, fc.arguments)     # ★ P10：动手【之前】存档
+        """普通工具错误可反馈给模型。缺失快照时不能继续写入。"""
+        tool = self.tool_map.get(fc.name)
+        if tool is None:
+            return f'错误：没有名为 {fc.name} 的工具。可用工具：{list(self.tool_map)}'
+        if not self._snapshot_writes(tool, fc.arguments):
+            return f'工具 {fc.name} 无法声明写入范围，本次未执行'
         try:
             observation = str(tool.call(fc.arguments))
-        except Exception as e:  # noqa: BLE001
-            # 顺手给模型一句“别再原样重试”的提示。
-            # 这是防死循环的另一半：LoopDetector 负责【打断】，这句话负责【引导换策略】。
-            observation = (f'工具 `{fc.name}` 执行失败：{type(e).__name__}: {e}'
-                           f'（用同样的参数再试一次通常没用，请换参数或换工具）')
-
-        # ★ P10：动手【之后】记账。写在 try 外面而不是里面：成功、失败都要记；
-        #   而且换成 `return ...` 的话，账就记不上了。
-        self._log_tool_call(fc.name, fc.arguments, observation)
+        except Exception as exc:
+            observation = (f'工具 `{fc.name}` 执行失败：{type(exc).__name__}: {exc}'
+                           '（请换参数或换工具）')
+        if self.ckpt is not None:
+            try:
+                self.ckpt.log_tool_call(fc.name, fc.arguments, observation)
+            except Exception as exc:
+                self._emit(EventType.CKPT_ERROR, name=fc.name, error=str(exc), where='log_tool_call')
+                raise CheckpointError(f'{fc.name} 执行后记账失败：{exc}') from exc
         return observation

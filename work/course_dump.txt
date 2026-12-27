@@ -1,0 +1,102 @@
+================================================================================
+FILE: E:\迅雷下载\学术论文批判性阅读报告-给学生.docx
+================================================================================
+[P0][Heading 1] 专业英语 作业：学术论文批判性阅读报告
+[P1][Heading 2] 课堂
+[P2][Normal] 下课前你应当已经选定论文、完成登记，并写下至少 5 条批注，上传课程平台。
+[P3][List Paragraph] 选论文：在IEEE Xplore、ACM DL 或学校图书馆数据库中，按要求找一篇研究相关的论文。
+[P4][List Paragraph] 登记：在课程共享表格中填写姓名、学号、论文标题、发表年份和会议/期刊。先到先得，同一篇论文只能一人选。
+[P5][List Paragraph] 第一遍阅读：结构扫读：只读标题、摘要、引言最后一段（通常是贡献列表）、所有图表标题、结论。用一句话写下：这篇论文声称做到了什么？
+[P6][List Paragraph] 第二遍阅读：找主张：回到摘要和贡献列表，圈出所有强词（first, novel, significantly, outperforms, robust 等），开始写页边批注。目标是课上完成至少 5 条。
+[P7][List Paragraph] 自查：确认每条批注都写了位置（如 p.3, §2 para 4）。下课前上传到课程平台。
+[P8][Heading 2] 选文要求
+[P9][Normal] 论文必须同时满足以下条件，不符合的作业按零分处理。
+[P10][List Paragraph] 英文原创研究论文（research paper），不接受综述、教材章节、博客或技术报告
+[P11][List Paragraph] 2022 年及以后发表于正式会议或期刊；引用超过50的arXiv 预印
+[P12][List Paragraph] 与你自己的研究方向或课题相关，正文不少于 8 页
+[P13][List Paragraph] 含实验或实证评估，并报告了具体数字（准确率、样本量、统计检验等），否则无法完成主张检验
+[P14][List Paragraph] 已在共享表格中登记，且与其他同学不重复
+[P15][List Paragraph] 建议选导师推荐或组会讨论过的论文
+[P16][Heading 2] 提交文件1：带批注的论文
+[P17][Normal] 在论文 PDF 上直接写页边批注，至少 20 条，覆盖论文的不同部分。
+[P18][Normal] 每条批注必须包含三样东西：
+[P19][List Paragraph] 位置：页码 + 章节/段落，格式如 p.5, §4.2 para 2 或 p.7, Table 3
+[P20][List Paragraph] 类型标签：从下表中选一个
+[P21][List Paragraph] 你自己的话（不是AI的话）：一句你自己的追问、判断或理解，中英文均可，不能只是划线或复制原文，更不能是AI解读
+[TABLE 22] rows=7 cols=3
+   R0: 标签 | 含义 | 本讲对应内容
+   R1: [C] Claim | 作者的一个主张，标出它的强度 | 语言强度阶梯
+   R2: [E] Evidence | 支撑某个主张的证据，写出对应的是哪个主张 | 证据评估
+   R3: [?] Question | 你读到这里的疑问 | 批判性提问
+   R4: [F] Fallacy | 可能的逻辑谬误，写出是哪一种 | 六种谬误
+   R5: [L] Limitation | 方法、数据或推广上的局限 | 局限性分析
+   R6: [R] Reproducibility | 复现所需但缺失的信息 | 可复现性清单
+[P23][Normal] 要求： 引言和贡献列表至少 4 条，方法至少 4 条，实验结果至少 5 条，讨论/结论至少 2 条。六种标签中至少用到五种。
+[P24][Normal] 合格与不合格的批注对比：
+[TABLE 25] rows=5 cols=2
+   R0: 不合格 | 合格
+   R1: 划线，无文字 | p.2, §1 para 4 [C] 声称 “first to apply diffusion models to job matching” → 强势表达，需查 related work 是否真的没有先例
+   R2: “这里很重要” | p.6, Table 2 [E] 提升只有 1.8 个百分点，无标准差，对应 p.2 的 “significantly outperforms”，证据撑不住
+   R3: “作者没说局限性” | p.5, §4.1 para 1 [L] 数据集只来自一个平台（Upwork），结论能否推广到国内平台？
+   R4: “代码？” | p.5, §4.3 [R] 没写随机种子和超参数搜索范围，GitHub 链接未提供
+[P26][Heading 2] 提交文件2：一页阅读笔记
+[P27][Normal] 用英文写，不超过 500 词。可使用下面模板，栏目不能缺。每一条都要能在你的批注论文里找到对应的批注。
+[P28][Code] Critical Reading Note
+Name / Student ID:
+Paper: [Authors], "[Title]", [Venue], [Year]. DOI/URL:
+One-sentence summary (in my own words):
+
+Part A. Three Core Claims
+Claim 1
+- Location: p.__, §__ para __
+- Claim (short quote, ≤15 words): "..."
+- Strength: Cautious / Neutral / Assertive (signal words: ...)
+- Evidence in the paper: [specific numbers or Table/Figure no.]
+- Verdict: matched / over / under
+- Why: [1–2 sentences]
+(Claim 2 and Claim 3: same format)
+
+Part B. One Limitation the Authors Did NOT Mention
+- Limitation:
+- How I know (evidence from the paper, p.__):
+- Why it matters for the claims:
+
+Part C. One Reproducibility Gap (see Appendix checklist)
+- Checklist item:
+- What is missing (p.__):
+- What a replicator would get stuck on:
+
+Part D. My Question for the Authors
+- Question:
+- Why I am asking (link to p.__):
+[P29][Normal] 填写说明：
+[P30][List Paragraph] 三条主张至少有一条来自实验结果部分，不能三条都取自摘要。三条判断不必都是 over，证据充分的就判 matched，判 under 同样需要理由。
+[P31][List Paragraph] 强度等级按附录的语言强度阶梯判断，写出你依据的信号词。
+[P32][List Paragraph] 证据必须是论文里可以查到的具体内容：数字、表格或图的编号。“The experiments show good results” 不算证据。
+[P33][List Paragraph] 未写明的局限：先确认作者的 Limitations / Threats to Validity 部分确实没提到，再写。你的判断依据必须来自论文本身，比如数据集描述、实验设置。
+[P34][List Paragraph] 最想问的问题要具体到能让作者用一段话回答，不要问 “How can this be improved?” 这类泛问题。
+[P35][Heading 3] AI 使用规则
+[P36][List Paragraph] 允许：用 AI 查词、翻译你读不懂的句子、解释你不熟悉的术语或统计方法。。
+[P37][List Paragraph] 在笔记末尾用一行写明是否用过 AI、用在哪里（不计入 500 词）。如实声明不扣分。
+[P38][List Paragraph] 笔记中出现论文里找不到的数字、表格或主张，该栏记零分。两份作业内容雷同，双方均记零分。
+[P39][Heading 3] 提交格式
+[P40][List Paragraph] 文件一：学号_姓名_批注.pdf
+[P41][List Paragraph] 文件二：学号_姓名_笔记.pdf
+[P42][List Paragraph] 逾期一天扣 10 分，逾期超过三天不再接收
+[P43][List Paragraph] 提交时间：2026/10/15
+
+================================================================================
+FILE: E:\迅雷下载\学术论文阅读笔记模板.docx
+================================================================================
+[P0][Normal] 拟定（你的）学位论文题目
+[P3][Normal] 完整参考文献引用(见GB/T7714—2015 参考文献著录规则) ：
+[P6][Normal] 论文地址URL：
+[P9][Normal] 开源论文Github地址(如有) ：
+[P12][Normal] 关键词：
+[P15][Normal] 论文总结：对论文进行备忘性总结
+[P18][Normal] 研究领域/声称要解决的问题：
+[P21][Normal] 使用的方法：
+[P24][Normal] 实验结果/评价方法：用什么评价方法做了对比；用自己的话总结实验结果…
+[P27][Normal] 重要的图表：复制过来备忘
+[P30][Normal] 需进一步跟进的其他参考文献或术语等：进一步补充知识
+

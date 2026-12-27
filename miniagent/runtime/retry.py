@@ -5,7 +5,7 @@
     重试：失败了别立刻再试（对端正在限流，你只会加重拥堵），
           等 1s → 2s → 4s… 再试，并且每次等待都加一点随机抖动（jitter），
           避免多个 worker 在同一时刻一起重试（惊群）。
-    止损：同一个工具、同一组参数，连着来 3 次 —— 说明模型卡住了，打断它。
+    止损：同一组工具调用反复出现时中止，默认查连续重复，也可检查交替重复。
 
 跑一遍看效果：
     .venv\\Scripts\\python.exe -m miniagent.runtime.retry
@@ -13,10 +13,12 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import random
 import time
 from collections import deque
 from typing import Callable, Optional, Type
+from urllib.error import HTTPError
 
 from miniagent.core.hooks import ControlFlowSignal
 
@@ -24,8 +26,17 @@ from miniagent.core.hooks import ControlFlowSignal
 # ============================================================
 #  异常
 # ============================================================
+class NonRetryableError(RuntimeError):
+    """请求本身有误。即使外层配置重试，也要立即把错误交给调用方。"""
+
+
+def is_permanent_http_error(exc: HTTPError) -> bool:
+    """同步请求中，408、425、429 按暂时性失败处理。"""
+    return 400 <= exc.code < 500 and exc.code not in (408, 425, 429)
+
+
 class LoopDetected(ControlFlowSignal):
-    """同一个工具 + 同一组参数，连着来了太多次。
+    """同一组工具调用连续出现太多次。
 
     ★ 为什么继承 ControlFlowSignal（而不是 Exception）：
       它要被主循环 except 到、用来【中断任务】。
@@ -33,8 +44,12 @@ class LoopDetected(ControlFlowSignal):
       止损会在总线上被静默吞掉（和 BudgetExceeded 同一个坑）。
     """
 
-    def __init__(self, tool_name: str = '', args: str = '', times: int = 0):
-        super().__init__(f'检测到死循环：`{tool_name}` 连续 {times} 次用相同参数调用')
+    def __init__(self, tool_name: str = '', args: str = '', times: int = 0, period: int = 1):
+        if period == 1:
+            super().__init__(f'检测到死循环：`{tool_name}` 连续 {times} 次用相同参数调用')
+        else:
+            super().__init__(f'检测到死循环：以 `{tool_name}` 结尾的 {period} 次调用连续重复 {times} 轮')
+        self.period = period
         self.tool_name = tool_name
         # ★ 千万别写 self.args = args —— args 是 BaseException 的内置属性（存消息用的），
         #   它的 setter 会把赋值转成元组：字符串 '{}' 会变成 ('{', '}')，消息被挤掉。
@@ -78,10 +93,16 @@ def with_retry(
     Returns:
         fn() 成功时的返回值。
     """
+    if max_retries < 0:
+        raise ValueError('max_retries 不能为负数')
     for n in range(max_retries + 1):          # 一共最多试 max_retries + 1 次
         try:
             return fn()                       # ★ 成功就返回，一秒都不等
+        except (NonRetryableError, ControlFlowSignal):
+            raise
         except retry_on as e:
+            if isinstance(e, HTTPError) and is_permanent_http_error(e):
+                raise
             if n == max_retries:              # 次数用尽 → 原样抛出（别吞，上层要看真因）
                 raise
             wait = base_delay * 2 ** n        # ★ 核心就这一行：1 → 2 → 4 → 8 …
@@ -108,41 +129,52 @@ def _digest(tool_name: str, args: str) -> str:
     return hashlib.md5(f'{tool_name}\x00{args}'.encode('utf-8')).hexdigest()[:16]
 
 
+def _canonical_args(args: str) -> str:
+    """忽略 JSON 对象的键序和空白，保留数组顺序、值类型及非 JSON 参数。"""
+    try:
+        value = json.loads(args) if isinstance(args, str) else args
+        return json.dumps(value, sort_keys=True, separators=(',', ':'))
+    except (ValueError, TypeError, RecursionError):
+        return args
+
+
 class LoopDetector:
-    """记住最近 window 次调用的指纹；最近 window 次全一样 → 抛 LoopDetected。
+    """记录最近的调用指纹，同一个调用序列连续出现 window 次就中止。
 
         d = LoopDetector(window=3)
         d.check('now', '{}')      # 第 1 次：放行
         d.check('now', '{}')      # 第 2 次：放行
         d.check('now', '{}')      # 第 3 次：抛 LoopDetected
 
-    语义：**最近 window 次全都一样**才报（中间换过参数就放过 —— 说明模型在换策略）。
-          这样误报少；代价是"隔一次重复一次"的那种循环检测不到（够用了）。
+    max_period 默认 1，只检查相邻重复。设为 2 后也能检测 A B A B A B。
+    window=0 关闭检查。只记录指纹，参数仍按模型给出的原文交给工具。
 
     ⚠️ 合法的重复也存在（反复读同一个文件、轮询等结果），所以：
-        - 只对"完全相同"的调用报警
+        - 只对工具名、规范化参数与顺序都相同的序列报警
         - 抛出后主循环要【告诉模型为什么被打断】，让它换策略，而不是静默结束
     """
 
-    def __init__(self, window: int = 3):
-        """
-        Args:
-            window: 看最近几次。window=3 表示"连着 3 次一模一样就报"。
-        """
+    def __init__(self, window: int = 3, max_period: int = 1):
+        if window < 0 or max_period < 1:
+            raise ValueError('window 必须非负，max_period 必须为正')
         self.window = window
+        self.max_period = max_period
         # deque(maxlen=N)：一个自动截断的队列 —— 塞满 N 个之后，再 append 会挤掉最老的。
         # 正好就是"只记最近 N 次"，不用自己 pop(0)。
-        self._recent: deque = deque(maxlen=window)
+        self._recent: deque = deque(maxlen=window * max_period)
 
     def check(self, tool_name: str, args: str) -> None:
         """记一次调用；判定为死循环就抛 LoopDetected。
 
-        ★ 顺序是"先记录、再判断"：所以 window=3 时，第 3 次调用就抛。
+        ★ 顺序是"先记录、再判断"：window=3 时，第三组相同序列的最后一次调用会被拦下。
         """
-        self._recent.append(_digest(tool_name, args))
-        if len(self._recent) == self.window and len(set(self._recent)) == 1:
-            # 最近 window 次全一样 → set 去重后只剩 1 个元素
-            raise LoopDetected(tool_name, args, times=self.window)
+        if self.window == 0:
+            return
+        self._recent.append(_digest(tool_name, _canonical_args(args)))
+        recent = list(self._recent)
+        for period in range(1, len(recent) // self.window + 1):
+            if recent[-period * self.window:] == recent[-period:] * self.window:
+                raise LoopDetected(tool_name, args, times=self.window, period=period)
 
     def reset(self) -> None:
         """清空窗口。新的一轮 run 开始时调（否则上一轮的记录会影响这一轮）。"""

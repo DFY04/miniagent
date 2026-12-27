@@ -79,16 +79,18 @@ class Agent:
             messages.append(reply)
             yield reply
 
-            if not reply.function_call:
+            calls = reply.calls          # ★ 可能一次回复里调多个工具（parallel）
+            if not calls:
                 return  # 没有工具调用 -> 任务结束
 
-            observation = self._execute(reply.function_call)
-            fn_msg = Message.function(name=reply.function_call.name, content=observation, step=step)
-            messages.append(fn_msg)
-            yield fn_msg
+            for fc in calls:
+                observation = self._execute(fc)
+                fn_msg = Message.function(name=fc.name, content=observation, step=step)
+                messages.append(fn_msg)
+                yield fn_msg
 
         # 步数用尽仍未结束：明确报错，而不是静默返回
-        yield Message.assistant(f'[已达到最大步数 {self.max_steps}，任务中止]')
+        yield Message.stopped('max_steps', f'[已达到最大步数 {self.max_steps}，任务中止]')
 
     def _execute(self, fc: FunctionCall) -> str:
         """执行一次工具调用，任何异常都转成字符串 observation（不中断 run）。"""

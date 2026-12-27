@@ -1,0 +1,8 @@
+{
+  "command": "{python}",
+  "args": ["-B", "-m", "miniagent.mcp.fake_server"],
+  "allowed_tools": ["add", "echo"],
+  "prefix": "local_",
+  "connect_timeout": 30,
+  "call_timeout": 10
+}

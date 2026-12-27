@@ -35,7 +35,7 @@ class ApprovalRejected(ControlFlowSignal):
     """审批被拒绝（危险操作被拦下）。"""
 
     def __init__(self, tool_name: str = ''):
-        super().__init__(f'人工拒绝执行工具 `{tool_name}`')
+        super().__init__(f'工具 `{tool_name}` 未获得批准')
         self.tool_name = tool_name
 
 

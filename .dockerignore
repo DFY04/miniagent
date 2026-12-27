@@ -1,0 +1,56 @@
+# Docker 构建上下文排除清单。
+# 目的：镜像要「只包含跑服务需要的东西」，构建上下文也要小（快、可复现）。
+#
+# 原则：凡是「本机生成 / 体积大 / 含密钥 / 与镜像内运行无关」的都不进去。
+# 大部分规则用 **/ 前缀：Docker 的 * 不跨目录，只有 ** 才能匹配任意层级。
+
+# --- 虚拟环境与各类缓存（体积大头，镜像内会重新装）---
+.venv/
+venv/
+**/__pycache__/
+**/*.py[cod]
+**/.mypy_cache/
+**/.pytest_cache/
+**/.ruff_cache/
+**/.tox/
+.coverage
+htmlcov/
+
+# --- 版本控制与 IDE ---
+.git/
+.gitignore
+.idea/
+.vscode/
+
+# --- 密钥：绝不进镜像层（层历史里也删不掉）---
+.env
+.env.*
+
+# --- 本地产物 / 评测输出 / 数据库 ---
+data/
+result/
+score/
+evaluation_results/
+evaluation_reports/
+.jbeval/
+**/*.sqlite
+**/*.db
+
+# --- 本地 trace / 运行日志 ---
+tracer_file.txt
+trace.jsonl
+*.log
+
+# --- 文档、报告（镜像里不读这些；README 要留给 pip 构建）---
+docs/
+*.md
+!README.md
+
+# --- CI / 容器自身配置 ---
+.github/
+Dockerfile
+.dockerignore
+
+# --- 系统杂项 ---
+.DS_Store
+Thumbs.db

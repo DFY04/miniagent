@@ -1,0 +1,272 @@
+SECTIONS: 1
+  sec0: page=18.40x26.00cm margins L2.50 R2.00 T2.54 B2.54 start=NEW_PAGE (2) header=1.50 footer=1.75
+
+=== PARAGRAPHS ===
+P0: align=None style=Normal text='' runs=[]
+P1: align=None style=Normal text='' runs=[]
+P2: align=CENTER (1) style=Normal text='北京交通大学' runs=[{"t": "北京交通大学", "font": null, "ea": null, "sz": 22.0, "b": null}]
+P3: align=CENTER (1) style=Normal text='' runs=[]
+P4: align=CENTER (1) style=Normal text='硕士学位研究生选题报告及工作计划' runs=[{"t": "硕士学位研究生选题报告及工作计划", "font": null, "ea": null, "sz": 18.0, "b": true}]
+P5: align=None style=Normal text='' runs=[]
+P6: align=None style=Normal text='' runs=[]
+P7: align=None style=Normal text='' runs=[]
+P8: align=None style=Normal text='             研究生                    学 号               ' runs=[{"t": "             ", "font": null, "ea": null, "sz": null, "b": true}, {"t": "研究生", "font": null, "ea": null, "sz": 14.0, "b": true}, {"t": " ", "font": null, "ea": null, "sz": null, "b": true}, {"t": "                  ", "font": null, "ea": null, "sz": null, "b": null}, {"t": " ", "font": null, "ea": null, "sz": null, "b": null}, {"t": "学", "font": null, "ea": null, "sz": 14.0, "b": true}]
+P9: align=None style=Normal text='' runs=[]
+P10: align=None style=Normal text='             学    院                               ' runs=[{"t": "             ", "font": null, "ea": null, "sz": null, "b": true}, {"t": "学", "font": null, "ea": null, "sz": 14.0, "b": true}, {"t": "    ", "font": null, "ea": null, "sz": 14.0, "b": true}, {"t": "院", "font": null, "ea": null, "sz": 14.0, "b": true}, {"t": " ", "font": null, "ea": null, "sz": 14.0, "b": null}, {"t": "                              ", "font": null, "ea": null, "sz": 14.0, "b": null}]
+P11: align=None style=Normal text='' runs=[]
+P12: align=None style=Normal text='             专    业    软件工程                 ' runs=[{"t": "            ", "font": null, "ea": null, "sz": null, "b": true}, {"t": " ", "font": null, "ea": null, "sz": 12.0, "b": true}, {"t": "专", "font": null, "ea": null, "sz": 14.0, "b": true}, {"t": "    ", "font": null, "ea": null, "sz": 14.0, "b": true}, {"t": "业", "font": null, "ea": null, "sz": 14.0, "b": true}, {"t": " ", "font": null, "ea": null, "sz": 14.0, "b": true}]
+P13: align=None style=Normal text=' ' runs=[{"t": " ", "font": null, "ea": null, "sz": null, "b": null}]
+P14: align=None style=Normal text='             研究方向    软件工程                    ' runs=[{"t": "             ", "font": null, "ea": null, "sz": null, "b": true}, {"t": "研究方向", "font": null, "ea": null, "sz": 14.0, "b": true}, {"t": " ", "font": null, "ea": null, "sz": 14.0, "b": true}, {"t": "   ", "font": null, "ea": null, "sz": 14.0, "b": null}, {"t": "软件工程", "font": null, "ea": null, "sz": 14.0, "b": null}, {"t": "                   ", "font": null, "ea": null, "sz": 14.0, "b": null}]
+P15: align=None style=Normal text='' runs=[]
+P16: align=None style=Normal text='             指导教师                               ' runs=[{"t": "             ", "font": null, "ea": null, "sz": null, "b": true}, {"t": "指导教师", "font": null, "ea": null, "sz": 14.0, "b": true}, {"t": " ", "font": null, "ea": null, "sz": 14.0, "b": null}, {"t": "                              ", "font": null, "ea": null, "sz": 14.0, "b": null}]
+P17: align=None style=Normal text=' ' runs=[{"t": " ", "font": null, "ea": null, "sz": null, "b": null}]
+P18: align=None style=Normal text='             入学日期                               ' runs=[{"t": "             ", "font": null, "ea": null, "sz": null, "b": true}, {"t": "入学日期", "font": null, "ea": null, "sz": 14.0, "b": true}, {"t": " ", "font": null, "ea": null, "sz": 14.0, "b": true}, {"t": "                              ", "font": null, "ea": null, "sz": 14.0, "b": null}]
+P19: align=None style=Normal text='' runs=[]
+P20: align=None style=Normal text='' runs=[]
+P21: align=None style=Normal text='' runs=[]
+P22: align=CENTER (1) style=Normal text='' runs=[]
+P23: align=CENTER (1) style=Normal text='' runs=[]
+P24: align=CENTER (1) style=Normal text='' runs=[]
+P25: align=CENTER (1) style=Normal text='' runs=[]
+P26: align=CENTER (1) style=Normal text='' runs=[]
+P27: align=CENTER (1) style=Normal text='填表日期       年       月        日' runs=[{"t": "填表日期", "font": null, "ea": null, "sz": 12.0, "b": null}, {"t": "       ", "font": null, "ea": null, "sz": 12.0, "b": null}, {"t": "年", "font": null, "ea": null, "sz": 12.0, "b": null}, {"t": "       ", "font": null, "ea": null, "sz": 12.0, "b": null}, {"t": "月", "font": null, "ea": null, "sz": 12.0, "b": null}, {"t": "        ", "font": null, "ea": null, "sz": 12.0, "b": null}]
+P28: align=CENTER (1) style=Normal text='' runs=[]
+P29: align=CENTER (1) style=Normal text='' runs=[]
+P30: align=LEFT (0) style=Normal text='' runs=[]
+P31: align=CENTER (1) style=Normal text='工作计划' runs=[{"t": "工作计划", "font": null, "ea": null, "sz": 14.0, "b": true}]
+P32: align=LEFT (0) style=Normal text='' runs=[]
+P33: align=None style=Normal text='' runs=[]
+P34: align=LEFT (0) style=Normal text='打印要求: B5纸打印，本页自成一页。' runs=[{"t": "打印要求", "font": null, "ea": null, "sz": null, "b": null}, {"t": ": B5", "font": null, "ea": null, "sz": null, "b": null}, {"t": "纸打印，本页自成一页。", "font": null, "ea": null, "sz": null, "b": null}]
+
+=== TABLES ===
+
+--- TABLE 0: style=Normal Table rows=5 cols=5
+  gridCols w: [1575, 157, 2490, 1343, 3150]
+  R0: height=304800
+    C0: span=2 vmerge=None textdir=None w=1732 text='选 题 名 称'
+        para0: align=CENTER (1) style=Normal text='选 题 名 称'
+    C1: span=2 vmerge=None textdir=None w=1732 text='选 题 名 称'
+        para0: align=CENTER (1) style=Normal text='选 题 名 称'
+    C2: span=3 vmerge=None textdir=None w=6983 text=''
+        para0: align=CENTER (1) style=Normal text=''
+    C3: span=3 vmerge=None textdir=None w=6983 text=''
+        para0: align=CENTER (1) style=Normal text=''
+    C4: span=3 vmerge=None textdir=None w=6983 text=''
+        para0: align=CENTER (1) style=Normal text=''
+  R1: height=6120765
+    C0: span=5 vmerge=None textdir=None w=8715 text='选题来源（公司实际项目、导师科研项目、自选），并说明项目的所属类别（国家重点、部委、省（市）、校重点）：'
+        para0: align=None style=Normal text='选题来源（公司实际项目、导师科研项目、自选），并说明项目的所属类别（国家重点、部委、省（市）、校重点）：'
+    C1: span=5 vmerge=None textdir=None w=8715 text='选题来源（公司实际项目、导师科研项目、自选），并说明项目的所属类别（国家重点、部委、省（市）、校重点）：'
+        para0: align=None style=Normal text='选题来源（公司实际项目、导师科研项目、自选），并说明项目的所属类别（国家重点、部委、省（市）、校重点）：'
+    C2: span=5 vmerge=None textdir=None w=8715 text='选题来源（公司实际项目、导师科研项目、自选），并说明项目的所属类别（国家重点、部委、省（市）、校重点）：'
+        para0: align=None style=Normal text='选题来源（公司实际项目、导师科研项目、自选），并说明项目的所属类别（国家重点、部委、省（市）、校重点）：'
+    C3: span=5 vmerge=None textdir=None w=8715 text='选题来源（公司实际项目、导师科研项目、自选），并说明项目的所属类别（国家重点、部委、省（市）、校重点）：'
+        para0: align=None style=Normal text='选题来源（公司实际项目、导师科研项目、自选），并说明项目的所属类别（国家重点、部委、省（市）、校重点）：'
+    C4: span=5 vmerge=None textdir=None w=8715 text='选题来源（公司实际项目、导师科研项目、自选），并说明项目的所属类别（国家重点、部委、省（市）、校重点）：'
+        para0: align=None style=Normal text='选题来源（公司实际项目、导师科研项目、自选），并说明项目的所属类别（国家重点、部委、省（市）、校重点）：'
+  R2: height=276225
+    C0: span=5 vmerge=None textdir=None w=8715 text='论文类型：在所属类型前划“”（只可填写一项）'
+        para0: align=None style=Normal text='论文类型：在所属类型前划“”（只可填写一项）'
+    C1: span=5 vmerge=None textdir=None w=8715 text='论文类型：在所属类型前划“”（只可填写一项）'
+        para0: align=None style=Normal text='论文类型：在所属类型前划“”（只可填写一项）'
+    C2: span=5 vmerge=None textdir=None w=8715 text='论文类型：在所属类型前划“”（只可填写一项）'
+        para0: align=None style=Normal text='论文类型：在所属类型前划“”（只可填写一项）'
+    C3: span=5 vmerge=None textdir=None w=8715 text='论文类型：在所属类型前划“”（只可填写一项）'
+        para0: align=None style=Normal text='论文类型：在所属类型前划“”（只可填写一项）'
+    C4: span=5 vmerge=None textdir=None w=8715 text='论文类型：在所属类型前划“”（只可填写一项）'
+        para0: align=None style=Normal text='论文类型：在所属类型前划“”（只可填写一项）'
+  R3: height=276225
+    C0: span=1 vmerge=None textdir=None w=1575 text=''
+        para0: align=CENTER (1) style=Normal text=''
+    C1: span=2 vmerge=None textdir=None w=2647 text='（1）工程项目开发'
+        para0: align=None style=Normal text='（1）工程项目开发'
+    C2: span=2 vmerge=None textdir=None w=2647 text='（1）工程项目开发'
+        para0: align=None style=Normal text='（1）工程项目开发'
+    C3: span=1 vmerge=None textdir=None w=1343 text=''
+        para0: align=CENTER (1) style=Normal text=''
+    C4: span=1 vmerge=None textdir=None w=3150 text='（2）软件策划与营销'
+        para0: align=None style=Normal text='（2）软件策划与营销'
+  R4: height=276225
+    C0: span=1 vmerge=None textdir=None w=1575 text=''
+        para0: align=CENTER (1) style=Normal text=''
+    C1: span=2 vmerge=None textdir=None w=2647 text='（3）其它'
+        para0: align=None style=Normal text='（3）其它'
+    C2: span=2 vmerge=None textdir=None w=2647 text='（3）其它'
+        para0: align=None style=Normal text='（3）其它'
+    C3: span=1 vmerge=None textdir=None w=1343 text=''
+        para0: align=CENTER (1) style=Normal text=''
+    C4: span=1 vmerge=None textdir=None w=3150 text=''
+        para0: align=None style=Normal text=''
+
+--- TABLE 1: style=Normal Table rows=5 cols=2
+  gridCols w: [1470, 7245]
+  R0: height=1438275
+    C0: span=1 vmerge=None textdir=None w=1470 text='论和\n文拟\n需达\n解到\n决的\n的目\n问标\n题'
+        para0: align=CENTER (1) style=Normal text='论和'
+        para1: align=CENTER (1) style=Normal text='文拟'
+        para2: align=CENTER (1) style=Normal text='需达'
+        para3: align=CENTER (1) style=Normal text='解到'
+        para4: align=CENTER (1) style=Normal text='决的'
+        para5: align=CENTER (1) style=Normal text='的目'
+        para6: align=CENTER (1) style=Normal text='问标'
+        para7: align=None style=Normal text='题'
+    C1: span=1 vmerge=None textdir=None w=7245 text=''
+        para0: align=None style=Normal text=''
+  R1: height=1438275
+    C0: span=1 vmerge=None textdir=None w=1470 text='国品\n内研\n外发\n同现\n类状\n产\n（可选）'
+        para0: align=CENTER (1) style=Normal text='国品'
+        para1: align=CENTER (1) style=Normal text='内研'
+        para2: align=CENTER (1) style=Normal text='外发'
+        para3: align=CENTER (1) style=Normal text='同现'
+        para4: align=CENTER (1) style=Normal text='类状'
+        para5: align=None style=Normal text='产'
+        para6: align=CENTER (1) style=Normal text='（可选）'
+    C1: span=1 vmerge=None textdir=None w=7245 text=''
+        para0: align=None style=Normal text=''
+  R2: height=1438275
+    C0: span=1 vmerge=None textdir=None w=1470 text='问方\n题案\n解简\n决述'
+        para0: align=CENTER (1) style=Normal text='问方'
+        para1: align=CENTER (1) style=Normal text='题案'
+        para2: align=CENTER (1) style=Normal text='解简'
+        para3: align=CENTER (1) style=Normal text='决述'
+    C1: span=1 vmerge=None textdir=None w=7245 text=''
+        para0: align=LEFT (0) style=Normal text=''
+  R3: height=1438275
+    C0: span=1 vmerge=None textdir=None w=1470 text='项价\n目值\n的和\n应意\n用义'
+        para0: align=CENTER (1) style=Normal text='项价'
+        para1: align=CENTER (1) style=Normal text='目值'
+        para2: align=CENTER (1) style=Normal text='的和'
+        para3: align=CENTER (1) style=Normal text='应意'
+        para4: align=CENTER (1) style=Normal text='用义'
+    C1: span=1 vmerge=None textdir=None w=7245 text=''
+        para0: align=LEFT (0) style=Normal text=''
+  R4: height=1438275
+    C0: span=1 vmerge=None textdir=None w=1470 text='本些\n人准\n做备\n过工\n哪作\n ？'
+        para0: align=CENTER (1) style=Normal text='本些'
+        para1: align=CENTER (1) style=Normal text='人准'
+        para2: align=CENTER (1) style=Normal text='做备'
+        para3: align=CENTER (1) style=Normal text='过工'
+        para4: align=CENTER (1) style=Normal text='哪作'
+        para5: align=CENTER (1) style=Normal text=' ？'
+    C1: span=1 vmerge=None textdir=None w=7245 text=''
+        para0: align=LEFT (0) style=Normal text=''
+
+--- TABLE 2: style=Normal Table rows=5 cols=4
+  gridCols w: [1050, 2555, 2555, 2555]
+  R0: height=266700
+    C0: span=1 vmerge=None textdir=None w=1050 text='何阶段'
+        para0: align=LEFT (0) style=Normal text='何阶段'
+    C1: span=1 vmerge=None textdir=None w=2555 text=''
+        para0: align=LEFT (0) style=Normal text=''
+    C2: span=1 vmerge=None textdir=None w=2555 text=''
+        para0: align=LEFT (0) style=Normal text=''
+    C3: span=1 vmerge=None textdir=None w=2555 text=''
+        para0: align=LEFT (0) style=Normal text=''
+  R1: height=2076450
+    C0: span=1 vmerge=None textdir=None w=1050 text='主\n\n要\n\n内\n\n容'
+        para0: align=CENTER (1) style=Normal text='主'
+        para2: align=CENTER (1) style=Normal text='要'
+        para4: align=CENTER (1) style=Normal text='内'
+        para6: align=CENTER (1) style=Normal text='容'
+    C1: span=1 vmerge=None textdir=None w=2555 text=''
+        para0: align=CENTER (1) style=Normal text=''
+    C2: span=1 vmerge=None textdir=None w=2555 text=''
+        para0: align=CENTER (1) style=Normal text=''
+    C3: span=1 vmerge=None textdir=None w=2555 text=''
+        para0: align=CENTER (1) style=Normal text=''
+  R2: height=2076450
+    C0: span=1 vmerge=None textdir=None w=1050 text=' 主 作\n 要 法\n 工 和\n 作 拟\n 地 达\n 点 目\n 、 标\n 方\n 式\n 、'
+        para0: align=None style=Normal text=' 主 作'
+        para1: align=None style=Normal text=' 要 法'
+        para2: align=None style=Normal text=' 工 和'
+        para3: align=None style=Normal text=' 作 拟'
+        para4: align=None style=Normal text=' 地 达'
+        para5: align=None style=Normal text=' 点 目'
+        para6: align=None style=Normal text=' 、 标'
+        para7: align=None style=Normal text=' 方'
+        para8: align=None style=Normal text=' 式'
+        para9: align=None style=Normal text=' 、'
+    C1: span=1 vmerge=None textdir=None w=2555 text=''
+        para0: align=LEFT (0) style=Normal text=''
+    C2: span=1 vmerge=None textdir=None w=2555 text=''
+        para0: align=LEFT (0) style=Normal text=''
+    C3: span=1 vmerge=None textdir=None w=2555 text=''
+        para0: align=LEFT (0) style=Normal text=''
+  R3: height=2076450
+    C0: span=1 vmerge=None textdir=None w=1050 text='起\n\n\n止\n\n\n时\n\n\n间'
+        para0: align=CENTER (1) style=Normal text='起'
+        para3: align=CENTER (1) style=Normal text='止'
+        para6: align=CENTER (1) style=Normal text='时'
+        para9: align=CENTER (1) style=Normal text='间'
+    C1: span=1 vmerge=None textdir=None w=2555 text=''
+        para0: align=LEFT (0) style=Normal text=''
+    C2: span=1 vmerge=None textdir=None w=2555 text=''
+        para0: align=LEFT (0) style=Normal text=''
+    C3: span=1 vmerge=None textdir=None w=2555 text=''
+        para0: align=LEFT (0) style=Normal text=''
+  R4: height=323850
+    C0: span=1 vmerge=None textdir=None w=1050 text='备  注'
+        para0: align=CENTER (1) style=Normal text='备  注'
+    C1: span=1 vmerge=None textdir=None w=2555 text=''
+        para0: align=LEFT (0) style=Normal text=''
+    C2: span=1 vmerge=None textdir=None w=2555 text=''
+        para0: align=LEFT (0) style=Normal text=''
+    C3: span=1 vmerge=None textdir=None w=2555 text=''
+        para0: align=LEFT (0) style=Normal text=''
+
+--- TABLE 3: style=Normal Table rows=3 cols=1
+  gridCols w: [8715]
+  R0: height=2390775
+    C0: span=1 vmerge=None textdir=None w=8715 text='导师对选题报告（就研究生对项目背景的了解情况、解决方法、实现手段等）及工作计划的评语：\n\n\n\n\n\n\n\n\n\n                                        导师签名：               年    月    日'
+        para0: align=LEFT (0) style=Normal text='导师对选题报告（就研究生对项目背景的了解情况、解决方法、实现手段等）及工作计划的评语：'
+        para10: align=LEFT (0) style=Normal text='                                        导师签名：               年    月    日'
+  R1: height=2390775
+    C0: span=1 vmerge=None textdir=None w=8715 text='考核小组对该选题的意见：（工作是否具备条件、是否同意选定该课题等）\n\n\n\n\n\n\n\n\n\n\n                                            签名：               年    月    日'
+        para0: align=LEFT (0) style=Normal text='考核小组对该选题的意见：（工作是否具备条件、是否同意选定该课题等）'
+        para11: align=LEFT (0) style=Normal text='                                            签名：               年    月    日'
+  R2: height=2206625
+    C0: span=1 vmerge=None textdir=None w=8715 text='学院对选题报告和工作计划的意见：\n\n\n\n\n\n\n\n\n\n\n                                       负责人签名：             年    月     日'
+        para0: align=LEFT (0) style=Normal text='学院对选题报告和工作计划的意见：'
+        para11: align=LEFT (0) style=Normal text='                                       负责人签名：             年    月     日'
+
+=== BODY ORDER (paragraph/table indices) ===
+0: P ''
+1: P ''
+2: P '北京交通大学'
+3: P ''
+4: P '硕士学位研究生选题报告及工作计划'
+5: P ''
+6: P ''
+7: P ''
+8: P '研究生                    学 号'
+9: P ''
+10: P '学    院'
+11: P ''
+12: P '专    业    软件工程'
+13: P ''
+14: P '研究方向    软件工程'
+15: P ''
+16: P '指导教师'
+17: P ''
+18: P '入学日期'
+19: P ''
+20: P ''
+21: P ''
+22: P ''
+23: P ''
+24: P ''
+25: P ''
+26: P ''
+27: P '填表日期       年       月        日'
+28: P ''
+29: P ''
+30: TABLE
+31: P ''
+32: TABLE
+33: P '工作计划'
+34: TABLE
+35: P ''
+36: P ''
+37: TABLE
+38: P '打印要求: B5纸打印，本页自成一页。'
+39: sectPr

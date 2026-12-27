@@ -1,0 +1,2 @@
+{"input":"请计算 37 加 58，只输出最终数字。","expected":"95","scorer":"exact"}
+{"input":"请计算 100 减 100，只输出最终数字。","expected":"0","scorer":"exact"}

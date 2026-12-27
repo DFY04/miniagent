@@ -36,7 +36,12 @@
         scorer   —— 用哪种判法（可省略，默认 contains）
 
 ════════════════════════════════════════════════════════════════════
-【三种判法】（为什么不止一种？）
+【判分顺序】
+
+    仅对正常结束且有最终回答的任务判分。中止原因取自 Message.extra['stop_reason']，
+    避免把“已达到最大步数 3”误判成“有 3 个城市”。
+
+    exact      —— 统一空白后全文相等，适合只输出一个城市名或数字的题
 
     contains   —— 期望答案【出现在】回答里
                   "答案是 2" 判对（含 "2"）
@@ -55,9 +60,9 @@
 
     accuracy      准确率 = 答对数 / 总数
     avg_steps     平均步数（Agent 循环转了几圈）
-    avg_tokens    平均 token（花多少钱）
+    avg_tokens    根据输出消息文本估算的平均 token 数
     latency_p50   中位数延迟（"一半的题比这快"）
-    latency_p95   95 分位（"95% 的题比这快" = 最坏情况）
+    latency_p95   95 分位（线性插值）
     failures      失败分类（★ 没有它，你只知道"60 分"，不知道改哪里）
 
     ★ 为什么用 p50/p95 而不是平均值？
@@ -65,7 +70,7 @@
         10 道题耗时 [0.5,0.6,0.6,0.7,0.8,0.9,1.0,1.1,1.2,30.0]
           平均值 = 3.74 秒（被那个 30 秒拉到 3.74，完全不能代表大部分题）
           p50    = 0.85 秒（真实体验）
-          p95    = 30.0 秒（诚实暴露"有 5% 的题会卡很久"）
+          p95    = 17.04 秒（最大值为 30.0 秒）
 """
 from __future__ import annotations
 
@@ -73,10 +78,9 @@ import json
 import math
 import re
 import time
-from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Sequence
+from typing import Any, Callable, Dict, List, Sequence
 
 from miniagent.core.message import Message
 
@@ -127,23 +131,24 @@ def load_cases(path: str | Path) -> List[Dict[str, Any]]:
 _NUMBER_RE = re.compile(r'-?\d+(?:\.\d+)?')
 
 
-def _norm(text: str) -> str:
+def _norm(text: Any) -> str:
     """压掉多余空白，避免"杭州 "和"杭州"被判成不同。"""
-    return re.sub(r'\s+', ' ', str(text or '')).strip()
+    return re.sub(r'\s+', ' ', '' if text is None else str(text)).strip()
 
 
 def score(answer: str, expected: Any, scorer: str = 'contains') -> bool:
-    """判一道题对不对。返回 True/False。
-
-    ★ 判分永远不抛异常 —— 一道题判分崩了不该让整轮评测中断。
-    """
+    """对最终回答判分。无法转换的值视为答错，未知判法视为配置错误。"""
     answer = _norm(answer)
     if not answer:
         return False
 
     try:
+        if scorer == 'exact':
+            return _norm(expected) == answer
+
         if scorer == 'contains':
-            return _norm(expected) in answer
+            target_text = _norm(expected)
+            return bool(target_text) and target_text in answer
 
         if scorer == 'numeric':
             target = float(expected)
@@ -165,7 +170,7 @@ def score(answer: str, expected: Any, scorer: str = 'contains') -> bool:
     except (TypeError, ValueError):
         return False
 
-    raise ValueError(f'未知的 scorer：{scorer!r}（只有 contains / numeric / set_match）')
+    raise ValueError(f'未知的 scorer：{scorer!r}（只有 exact / contains / numeric / set_match）')
 
 
 # ============================================================================
@@ -185,13 +190,9 @@ def _percentile(values: Sequence[float], p: float) -> float:
 
 
 def _count_steps(produced: Sequence[Message]) -> int:
-    """数这次 run 转了几圈 = 最大的 step + 1。
-
-    Agent.run 会给每条 assistant 盖章 `reply.step = step`（0 开始）。
-    没调工具 → 只有 step=0 的一条 → 1 步。
-    """
-    steps = [m.step for m in produced if m.step is not None]
-    return (max(steps) + 1) if steps else 1
+    """按实际产出的模型消息计数，回滚会复用 step，保护机制提示不算模型轮数。"""
+    return sum(m.role == 'assistant' and m.extra.get('stop_reason', 'done') == 'done'
+               for m in produced)
 
 
 def _rough_tokens(produced: Sequence[Message]) -> int:
@@ -209,12 +210,21 @@ def _rough_tokens(produced: Sequence[Message]) -> int:
     return total
 
 
-def _classify(ok: bool, answer: str, error: str) -> str:
-    """失败分类 —— P13 全靠它才知道"该改哪里"。"""
+def _final_response(produced: Sequence[Message], error: str) -> tuple[str, str]:
+    """保留中止提示供排查，工具请求和工具结果均不作为最终回答。"""
+    if error:
+        return '', 'exception'
+    if not produced or produced[-1].role != 'assistant' or produced[-1].calls:
+        return '', 'incomplete'
+    final = produced[-1]
+    return final.content or '', final.extra.get('stop_reason', 'done')
+
+
+def _classify(ok: bool, answer: str, stop_reason: str) -> str:
+    if stop_reason != 'done':
+        return stop_reason
     if ok:
         return 'passed'
-    if error:
-        return 'exception'          # Agent 自己抛异常了
     if not _norm(answer):
         return 'empty_answer'       # 跑完了，但一个字没说
     return 'wrong_answer'           # 有答案，但不对
@@ -240,31 +250,39 @@ def run_eval(
         dict：指标 + 每道题的明细（rows），可以直接喂给 write_report()。
     """
     rows: List[Dict[str, Any]] = []
-    started = time.time()
+    started_at = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+    started = time.perf_counter()
 
+    for case in cases:
+        if case.get('scorer', 'contains') not in ('contains', 'exact', 'numeric', 'set_match'):
+            raise ValueError(f"未知的 scorer：{case['scorer']!r}")
     for i, case in enumerate(cases, 1):
-        agent = agent_factory()          # ★ 每题一个新 Agent
         produced: List[Message] = []
         error = ''
-        t0 = time.time()
+        t0 = time.perf_counter()
 
         try:
-            produced = list(agent.run([Message.user(case['input'])]))
+            agent = agent_factory()
+            # 迭代途中即使抛错，已产出的步骤仍要计入统计。
+            for message in agent.run([Message.user(case['input'])]):
+                produced.append(message)
         except Exception as exc:                                  # noqa: BLE001
             error = f'{type(exc).__name__}: {exc}'
 
-        elapsed = round(time.time() - t0, 4)
-        answer = (produced[-1].content or '') if produced else ''
-        ok = (not error) and score(answer, case['expected'], case['scorer'])
+        elapsed = round(time.perf_counter() - t0, 4)
+        answer, stop_reason = _final_response(produced, error)
+        scorer = case.get('scorer', 'contains')
+        ok = stop_reason == 'done' and score(answer, case['expected'], scorer)
 
         row = {
             'index': i,
             'input': case['input'],
             'expected': case['expected'],
             'answer': answer,
-            'scorer': case['scorer'],
+            'scorer': scorer,
             'ok': ok,
-            'kind': _classify(ok, answer, error),
+            'stop_reason': stop_reason,
+            'kind': _classify(ok, answer, stop_reason),
             'error': error,
             'steps': _count_steps(produced),
             'tokens': _rough_tokens(produced),
@@ -291,10 +309,10 @@ def run_eval(
         'avg_tokens': round(sum(r['tokens'] for r in rows) / len(rows), 1) if rows else 0.0,
         'latency_p50': _percentile([r['elapsed'] for r in rows], 0.50),
         'latency_p95': _percentile([r['elapsed'] for r in rows], 0.95),
-        'total_elapsed': round(time.time() - started, 2),
+        'total_elapsed': round(time.perf_counter() - started, 2),
         'failures': failures,
         'rows': rows,
-        'started_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+        'started_at': started_at,
     }
 
 
@@ -322,9 +340,9 @@ def write_report(result: Dict[str, Any], path: str | Path,
         '|---|---|---|',
         f'| **准确率** | **{acc:.1f}%** ({result["passed"]}/{result["total"]}) | 答对数 / 总数 |',
         f'| 平均步数 | {result["avg_steps"]} | Agent 平均转了几圈 |',
-        f'| 平均 token | {result["avg_tokens"]} | 衡量成本 |',
+        f'| 平均 token | {result["avg_tokens"]} | 按输出消息文本估算，含工具结果 |',
         f'| p50 延迟 | {result["latency_p50"]}s | 一半的题比这快 |',
-        f'| p95 延迟 | {result["latency_p95"]}s | 95% 的题比这快（最坏情况） |',
+        f'| p95 延迟 | {result["latency_p95"]}s | 第 95 百分位，线性插值 |',
         '',
     ]
 
@@ -336,6 +354,14 @@ def write_report(result: Dict[str, Any], path: str | Path,
             'wrong_answer': '跑完了但答错 → 改 prompt / 工具描述',
             'empty_answer': '跑完了但没说话 → 查 Agent 终止条件',
             'exception': 'Agent 抛异常 → 查代码/工具',
+            'incomplete': '未收到最终回答',
+            'max_steps': '达到最大步数',
+            'loop': '触发重复调用保护',
+            'rejected': '操作被拒绝',
+            'budget': '超出预算',
+            'tool_budget': '整批请求超过工具次数上限',
+            'rollback_budget': '回滚次数达到上限',
+            'checkpoint_error': '检查点出错',
         }
         for kind, count in sorted(result['failures'].items(), key=lambda kv: -kv[1]):
             lines.append(f'| `{kind}` | {count} | {meaning.get(kind, "—")} |')
@@ -362,13 +388,14 @@ def write_report(result: Dict[str, Any], path: str | Path,
 
     # ---- 全量清单 ----
     lines += ['## 全部用例', '',
-              '| # | 问题 | 期望 | 实际 | 结果 | 步数 | 耗时 |',
-              '|---|---|---|---|---|---|---|']
+              '| # | 问题 | 期望 | 实际 | 结果 | 结束原因 | 步数 | 耗时 |',
+              '|---|---|---|---|---|---|---|---|']
     for r in result['rows']:
         got = (r['answer'] or '')[:24].replace('|', '/').replace('\n', ' ')
         lines.append(
             f'| {r["index"]} | {r["input"][:26]} | `{r["expected"]}` | '
-            f'{got} | {"✅" if r["ok"] else "❌"} | {r["steps"]} | {r["elapsed"]}s |'
+            f'{got} | {"✅" if r["ok"] else "❌"} | `{r.get("stop_reason", "—")}` | '
+            f'{r["steps"]} | {r["elapsed"]}s |'
         )
 
     lines += [

@@ -1,0 +1,139 @@
+{
+  "schemaVersion": 1,
+  "backend": "native",
+  "rasterEngine": "pdfium",
+  "source": "saved",
+  "inputPath": "E:\\agent-study\\miniagent\\work\\output\\preview4.pdf",
+  "sourceSha256": "af3a16ce056657e537c39058b6182854e593ea3a4cdcae3345afa5feef80c636",
+  "dpi": 144,
+  "pageCount": 10,
+  "images": [
+    {
+      "index": 1,
+      "page": 1,
+      "path": "E:\\agent-study\\miniagent\\work\\output\\pages4\\page-0001.png",
+      "width": 1044,
+      "height": 1474,
+      "rectangle": {
+        "x": 0,
+        "y": 0,
+        "width": 696,
+        "height": 982.6666666666666
+      },
+      "byteLength": 76478
+    },
+    {
+      "index": 2,
+      "page": 2,
+      "path": "E:\\agent-study\\miniagent\\work\\output\\pages4\\page-0002.png",
+      "width": 1044,
+      "height": 1474,
+      "rectangle": {
+        "x": 0,
+        "y": 0,
+        "width": 696,
+        "height": 982.6666666666666
+      },
+      "byteLength": 128813
+    },
+    {
+      "index": 3,
+      "page": 3,
+      "path": "E:\\agent-study\\miniagent\\work\\output\\pages4\\page-0003.png",
+      "width": 1044,
+      "height": 1474,
+      "rectangle": {
+        "x": 0,
+        "y": 0,
+        "width": 696,
+        "height": 982.6666666666666
+      },
+      "byteLength": 498072
+    },
+    {
+      "index": 4,
+      "page": 4,
+      "path": "E:\\agent-study\\miniagent\\work\\output\\pages4\\page-0004.png",
+      "width": 1044,
+      "height": 1474,
+      "rectangle": {
+        "x": 0,
+        "y": 0,
+        "width": 696,
+        "height": 982.6666666666666
+      },
+      "byteLength": 461515
+    },
+    {
+      "index": 5,
+      "page": 5,
+      "path": "E:\\agent-study\\miniagent\\work\\output\\pages4\\page-0005.png",
+      "width": 1044,
+      "height": 1474,
+      "rectangle": {
+        "x": 0,
+        "y": 0,
+        "width": 696,
+        "height": 982.6666666666666
+      },
+      "byteLength": 67989
+    },
+    {
+      "index": 6,
+      "page": 6,
+      "path": "E:\\agent-study\\miniagent\\work\\output\\pages4\\page-0006.png",
+      "width": 1044,
+      "height": 1474,
+      "rectangle": {
+        "x": 0,
+        "y": 0,
+        "width": 696,
+        "height": 982.6666666666666
+      },
+      "byteLength": 273789
+    },
+    {
+      "index": 7,
+      "page": 7,
+      "path": "E:\\agent-study\\miniagent\\work\\output\\pages4\\page-0007.png",
+      "width": 1044,
+      "height": 1474,
+      "rectangle": {
+        "x": 0,
+        "y": 0,
+        "width": 696,
+        "height": 982.6666666666666
+      },
+      "byteLength": 291624
+    },
+    {
+      "index": 8,
+      "page": 8,
+      "path": "E:\\agent-study\\miniagent\\work\\output\\pages4\\page-0008.png",
+      "width": 1044,
+      "height": 1474,
+      "rectangle": {
+        "x": 0,
+        "y": 0,
+        "width": 696,
+        "height": 982.6666666666666
+      },
+      "byteLength": 16318
+    },
+    {
+      "index": 9,
+      "page": 9,
+      "path": "E:\\agent-study\\miniagent\\work\\output\\pages4\\page-0009.png",
+      "width": 1044,
+      "height": 1474,
+      "rectangle": {
+        "x": 0,
+        "y": 0,
+        "width": 696,
+        "height": 982.6666666666666
+      },
+      "byteLength": 272304
+    }
+  ],
+  "missingFonts": []
+}

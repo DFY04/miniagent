@@ -24,6 +24,7 @@ import urllib.request
 from typing import Any, Dict, List, Optional
 
 from miniagent.core.message import FunctionCall, Message
+from miniagent.runtime.retry import NonRetryableError, is_permanent_http_error
 
 # ============================================================================
 # 供应商配置：换供应商只改这张表
@@ -97,31 +98,48 @@ def build_llm_cfg(
 # ============================================================================
 # 消息格式转换：MiniAgent Message <-> OpenAI 的 messages
 # ============================================================================
-def _to_openai_messages(messages: List[Message], call_ids: List[str]) -> List[dict]:
+def _to_openai_messages(messages: List[Message],
+                        call_ids: Optional[List[str]] = None) -> List[dict]:
     """把 MiniAgent 的消息列表转成 OpenAI 兼容的 messages。
 
-    call_ids 是「已经发出去的工具调用 id」队列：OpenAI 的 tool 消息要带
-    tool_call_id 指回是哪次调用，而 MiniAgent 的 FunctionCall 里没有 id，
-    所以我们自己生成、按顺序配对。
+    OpenAI 的 tool 消息要带 tool_call_id 指回是哪次调用，而 MiniAgent 的
+    FunctionCall 里没有 id。做法：按历史顺序自己生成 id，并用一个 pending
+    队列配对 —— 一条 assistant 消息里有 N 个 tool_call，就压 N 个 id 进队列，
+    后面 N 条 function 消息按顺序各弹一个。
+
+    ★ 并行工具调用（一条 assistant 多个 tool_call）能正确配对，靠的就是
+      这个队列；以前用 call_ids[-1] 的写法，两个 function 会抢同一个 id。
+
+    call_ids 参数保留是为了兼容旧调用方（现在不用它，id 每次请求内重新生成）。
     """
     out: List[dict] = []
-    next_id = len(call_ids)
+    next_id = 0
+    pending: List[str] = []          # 还没被 function 消息消费的 tool_call_id
+
     for m in messages:
         if m.role == "function":
-            call_id = call_ids[-1] if call_ids else f"call_{next_id}"
-            out.append({"role": "tool", "tool_call_id": call_id, "content": m.content or ""})
-        elif m.role == "assistant" and m.function_call:
-            call_id = f"call_{next_id}"
-            next_id += 1
-            call_ids.append(call_id)
+            if pending:
+                call_id = pending.pop(0)
+            else:
+                call_id = f"call_{next_id}"
+                next_id += 1
+            out.append({"role": "tool", "tool_call_id": call_id,
+                        "content": m.content or ""})
+        elif m.role == "assistant" and m.calls:
+            tool_calls = []
+            for fc in m.calls:
+                call_id = f"call_{next_id}"
+                next_id += 1
+                pending.append(call_id)
+                tool_calls.append({
+                    "id": call_id,
+                    "type": "function",
+                    "function": {"name": fc.name, "arguments": fc.arguments},
+                })
             out.append({
                 "role": "assistant",
                 "content": m.content or "",
-                "tool_calls": [{
-                    "id": call_id,
-                    "type": "function",
-                    "function": {"name": m.function_call.name, "arguments": m.function_call.arguments},
-                }],
+                "tool_calls": tool_calls,
             })
         else:
             out.append({"role": m.role, "content": m.content or ""})
@@ -129,15 +147,15 @@ def _to_openai_messages(messages: List[Message], call_ids: List[str]) -> List[di
 
 
 def _from_openai_message(data: dict) -> Message:
-    """把 OpenAI 返回的 message 转成 MiniAgent 的 Message。"""
+    """把 OpenAI 返回的 message 转成 MiniAgent 的 Message（支持并行 tool_calls）。"""
     content = data.get("content") or ""
-    calls = data.get("tool_calls") or []
-    fc = None
-    if calls:
-        fn = calls[0].get("function") or {}
+    calls: List[FunctionCall] = []
+    for item in data.get("tool_calls") or []:
+        fn = item.get("function") or {}
         if fn.get("name"):
-            fc = FunctionCall(name=fn["name"], arguments=fn.get("arguments") or "{}")
-    return Message.assistant(content, function_call=fc)
+            calls.append(FunctionCall(name=fn["name"],
+                                      arguments=fn.get("arguments") or "{}"))
+    return Message.assistant(content, function_calls=calls)
 
 
 # ============================================================================
@@ -174,22 +192,26 @@ class LLMClient:
                 with urllib.request.urlopen(req, timeout=self.timeout) as resp:
                     return json.loads(resp.read().decode("utf-8"))
             except urllib.error.HTTPError as exc:
-                detail = exc.read().decode("utf-8", "replace")[:500]
-                # 4xx 是我们自己的问题（key/参数），重试没用，直接报错
-                if 400 <= exc.code < 500:
-                    raise RuntimeError(f"模型接口返回 {exc.code}：{detail}") from exc
+                with exc:
+                    if is_permanent_http_error(exc):
+                        try:
+                            detail = exc.read(2048).decode("utf-8", "replace")[:500]
+                        except OSError:
+                            detail = str(exc.reason)
+                        raise NonRetryableError(f"模型接口返回 {exc.code}：{detail}") from exc
                 最后错误 = exc
             except (urllib.error.URLError, TimeoutError) as exc:
                 最后错误 = exc
             if 尝试 < self.retries:
                 time.sleep(2 ** 尝试)
-        raise RuntimeError(f"调用模型失败（已重试 {self.retries} 次）：{最后错误}")
+        重试说明 = f"（客户端已重试 {self.retries} 次）" if self.retries else ""
+        raise RuntimeError(f"调用模型失败{重试说明}：{最后错误}") from 最后错误
 
     def chat(self, messages: List[Message], tools: Optional[List[dict]] = None) -> Message:
         """发一轮对话，返回模型回复（可能是自然语言，也可能是工具调用请求）。"""
         body: Dict[str, Any] = {
             "model": self.model,
-            "messages": _to_openai_messages(messages, self._call_ids),
+            "messages": _to_openai_messages(messages),
             "temperature": self.temperature,
             "stream": False,
         }
@@ -208,4 +230,7 @@ class LLMClient:
             message = data["choices"][0]["message"]
         except (KeyError, IndexError) as exc:
             raise RuntimeError(f"模型返回格式看不懂：{str(data)[:300]}") from exc
-        return _from_openai_message(message)
+        reply = _from_openai_message(message)
+        if isinstance(data.get("usage"), dict):
+            reply.extra["usage"] = dict(data["usage"])
+        return reply

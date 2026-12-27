@@ -43,6 +43,7 @@ from __future__ import annotations
 
 import shutil
 import sqlite3
+from contextlib import closing, contextmanager
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List
@@ -90,6 +91,7 @@ class Checkpoint:
         self.shadow_dir = self.meta_dir / "checkpoints"
         self.log_db = self.meta_dir / "checkpoints.db"
 
+        self._check_direct_path(self.shadow_dir)
         self.shadow_dir.mkdir(parents=True, exist_ok=True)
         self._init_db()
         self.step = self._get_latest_step()     # 0 起：空库时是 0
@@ -98,10 +100,19 @@ class Checkpoint:
     #  基础设施
     # ============================================================
 
+    @staticmethod
+    def _check_direct_path(path: Path) -> None:
+        """拒绝已被符号链接或 Windows 目录联接重定向的存档、恢复路径。"""
+        if path.resolve() != path:
+            raise ValueError(f"路径已重定向，拒绝操作：{path}")
+
+    @contextmanager
     def _connect(self):
-        conn = sqlite3.connect(self.log_db, timeout=30)
-        conn.execute("PRAGMA journal_mode=WAL")
-        return conn
+        self._check_direct_path(self.log_db)
+        # sqlite3 的 with 只提交/回滚，不关闭文件句柄。Windows 会因此锁住工作目录。
+        with closing(sqlite3.connect(self.log_db, timeout=30)) as conn, conn:
+            conn.execute("PRAGMA journal_mode=WAL")
+            yield conn
 
     def _init_db(self):
         with self._connect() as conn:
@@ -145,10 +156,17 @@ class Checkpoint:
             空库 MAX 是 NULL → COALESCE 成 -1 → +1 = 0。✓
         """
         with self._connect() as conn:
+            # 文件可能已存档、甚至已写入，工具日志却尚未提交。两张表都要算入。
             row = conn.execute(
-                "SELECT COALESCE(MAX(step), -1) FROM tool_calls"
+                "SELECT COALESCE(MAX(last_step), -1) FROM ("
+                "SELECT MAX(step) AS last_step FROM tool_calls "
+                "UNION ALL SELECT MAX(step) FROM file_ops)"
             ).fetchone()
         return row[0] + 1
+
+    def next_step(self) -> int:
+        """新一轮的起点。避免本轮撤销操作误伤此前已落盘的写入。"""
+        return max(self.step, self._get_latest_step())
 
     def bind(self, messages: List[Any]) -> None:
         """★ 把回滚目标换成另一份消息列表（原地回滚会改它）。
@@ -167,9 +185,17 @@ class Checkpoint:
         """任意路径 → 相对 root 的路径；越界报错。"""
         p = Path(file_path).resolve()
         try:
-            return p.relative_to(self.root)
+            rel = p.relative_to(self.root)
         except ValueError as exc:
             raise ValueError(f"{p} 不在 root ({self.root}) 内") from exc
+        if not rel.parts or any(part.rstrip(" .").casefold() == ".agent" for part in rel.parts):
+            raise ValueError(f"不能操作工作目录本身或 .agent 保留目录：{p}")
+        return rel
+
+    def _snapshot_path(self, step: int, rel: Path) -> Path:
+        path = self.shadow_dir / f"step-{step:04d}" / rel
+        self._check_direct_path(path)
+        return path
 
     def _abs(self, rel_path) -> Path:
         """相对路径 → 绝对路径（给人看的，日志/打印都用绝对路径）。"""
@@ -185,27 +211,36 @@ class Checkpoint:
         - 文件已存在 → 复制到 shadow_dir/step-XXXX/<相对路径>，记为 'modified'
         - 文件不存在 → 不复制，记为 'created'（回滚时删掉即可）
 
+        同一步内重复写同一文件时，只保留第一次操作之前的状态。
         返回相对 root 的 Path。
         """
         rel = self._rel(file_path)
         src = self.root / rel
-
-        if src.is_file():
-            dest = self.shadow_dir / f"step-{self.step:04d}" / rel
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(src, dest)
-            op = "modified"
-        else:
-            op = "created"
-
+        step = self.step
         with self._connect() as conn:
+            # 先锁定写事务再检查，避免第二次复制覆盖旧快照。Path 按当前系统比较大小写。
+            conn.execute("BEGIN IMMEDIATE")
+            for saved, op in conn.execute("SELECT rel_path, op FROM file_ops WHERE step=?", (step,)):
+                if Path(saved) == rel:
+                    if op == "modified" and not self._snapshot_path(step, rel).is_file():
+                        raise FileNotFoundError(f"步骤 {step} 的快照缺失：{rel}")
+                    return Path(saved)
+
+            if src.exists() and not src.is_file():
+                raise ValueError(f"只能对普通文件存档：{src}")
+            op = "created"
+            if src.is_file():
+                dest = self._snapshot_path(step, rel)
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(src, dest)
+                op = "modified"
             conn.execute(
-                "INSERT OR REPLACE INTO file_ops (step, op, rel_path) "
+                "INSERT INTO file_ops (step, op, rel_path) "
                 "VALUES (?, ?, ?)",
-                (self.step, op, str(rel)),
+                (step, op, str(rel)),
             )
 
-        print(f"[snapshot] step-{self.step:04d}  {op:<8} {src}")
+        print(f"[snapshot] step-{step:04d}  {op:<8} {src}")
         return rel
 
     # ============================================================
@@ -225,6 +260,8 @@ class Checkpoint:
         自愈：就算上一轮漏调了 log_tool_call，这里也会把步号直接设成正确值，
         不会像"自己 += 1"那样越错越远。
         """
+        if step < 0:
+            raise ValueError("step 不能为负数")
         self.step = step
 
     # ============================================================
@@ -272,36 +309,15 @@ class Checkpoint:
     # ============================================================
 
     def _rollback_files(self, target_step: int):
+        self._check_direct_path(self.shadow_dir)
         with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
             rows = conn.execute(
                 "SELECT step, op, rel_path FROM file_ops "
                 "WHERE step >= ? ORDER BY step ASC",
                 (target_step,),
             ).fetchall()
-
-        # 同一文件只保留最早那条（后面几步对同一文件的操作，回滚一次就够）
-        earliest: Dict[Path, tuple] = {}
-        for s, op, rel in rows:
-            earliest.setdefault(Path(rel), (s, op))
-
-        for rel, (s, op) in earliest.items():
-            dest = self.root / rel
-            if op == "created":
-                if dest.exists():
-                    dest.unlink()
-                    try:
-                        dest.parent.rmdir()
-                    except OSError:
-                        pass
-                print(f"[rollback] step-{s:04d}  remove   {dest}")
-            else:
-                snap = self.shadow_dir / f"step-{s:04d}" / rel
-                if snap.is_file():
-                    dest.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copy2(snap, dest)
-                    print(f"[rollback] step-{s:04d}  restore  {dest}  ← {snap}")
-
-        with self._connect() as conn:
+            self._restore_files(rows)
             conn.execute("DELETE FROM tool_calls WHERE step >= ?", (target_step,))
             conn.execute("DELETE FROM file_ops  WHERE step >= ?", (target_step,))
 
@@ -310,8 +326,37 @@ class Checkpoint:
                 n = int(d.name.split("-", 1)[1])
             except (IndexError, ValueError):
                 continue
-            if n >= target_step:
+            if n >= target_step and d.name == f"step-{n:04d}" and d.resolve() == d:
                 shutil.rmtree(d, ignore_errors=True)
+
+    def _restore_files(self, rows) -> None:
+        # 先验证所有路径和快照，再改任何文件。实际 I/O 中断时保留账本与快照，允许重试。
+        earliest: Dict[Path, tuple] = {}
+        for s, op, name in rows:
+            rel = Path(name)
+            dest = self.root / rel
+            if rel.anchor or ".." in rel.parts or self._rel(dest) != rel:
+                raise ValueError(f"回滚路径无效或已重定向：{name}")
+            if dest.exists() and not dest.is_file():
+                raise ValueError(f"无法恢复到非普通文件：{dest}")
+            if op not in ("created", "modified"):
+                raise ValueError(f"未知的文件操作：{op}")
+            if op == "modified" and not self._snapshot_path(s, rel).is_file():
+                raise FileNotFoundError(f"步骤 {s} 的快照缺失：{rel}")
+            earliest.setdefault(rel, (s, op))
+
+        # 同一文件只保留最早那条（后面几步对同一文件的操作，回滚一次就够）
+        for rel, (s, op) in earliest.items():
+            dest = self.root / rel
+            if op == "created":
+                # file_ops 只记录文件，无法证明空目录也是这一步创建的。
+                dest.unlink(missing_ok=True)
+                print(f"[rollback] step-{s:04d}  remove   {dest}")
+            else:
+                snap = self._snapshot_path(s, rel)
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(snap, dest)
+                print(f"[rollback] step-{s:04d}  restore  {dest}  ← {snap}")
 
     # ============================================================
     #  统一入口：两个世界一起回滚
@@ -323,8 +368,10 @@ class Checkpoint:
         方案 A 下 self.step 表示「当前/最近所处的步号」（0 起），
         合法目标是 0 <= target_step <= self.step（撤销 target 及其之后的所有步）。
         所以 target_step == self.step 是合法的（撤销最近这一步），
-        只有 target_step > self.step（回滚到还没走过的未来）才报错。
+        负数和未来的步号均无效。
         """
+        if target_step < 0:
+            raise ValueError("target_step 不能为负数")
         if target_step > self.step:
             raise ValueError(
                 f"target_step={target_step} > 当前 step={self.step}，只能回滚到已走过的步"

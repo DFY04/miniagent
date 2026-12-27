@@ -87,7 +87,7 @@ def result_to_text(result: Any) -> str:
         if btype == 'text':
             parts.append(getattr(block, 'text', '') or '')
         elif btype == 'image':
-            mime = getattr(block, 'mime_type', '') or 'image'
+            mime = getattr(block, 'mime_type', '') or getattr(block, 'mimeType', '') or 'image'
             parts.append(f'[图片：{mime}]')
         elif btype in ('resource', 'resource_link'):
             parts.append('[资源引用]')
@@ -95,9 +95,12 @@ def result_to_text(result: Any) -> str:
             parts.append(f'[{btype}]')
 
     text = '\n'.join(p for p in parts if p).strip() or '(MCP 返回了空结果)'
-    if getattr(result, 'is_error', False):
+    if getattr(result, 'is_error', False) or getattr(result, 'isError', False):
         text = '[MCP 错误] ' + text
-    return text
+    # 保留错误标记和结果头部，避免远程工具淹没对话。传输层大小另计。
+    limit = 16000
+    marker = '…[MCP 结果已截断]'
+    return text if len(text) <= limit else text[:limit - len(marker)] + marker
 
 
 # ============================================================================
@@ -114,6 +117,8 @@ class MCPTool(BaseTool):
     ★ 它不管理连接 —— 连接（bridge）是外部传进来的。
       这样 MCPTool 可以脱离进程单独测（传个假 bridge 即可）。
     """
+
+    requires_approval = True
 
     def __init__(self, spec: Any, bridge: Any, *, prefix: str = ''):
         """
@@ -143,13 +148,18 @@ class MCPTool(BaseTool):
         """★ 遵守"永不抛异常"契约：任何失败都变成字符串回给模型。"""
         try:
             args = self.parse_params(params)
+            if not isinstance(args, dict):
+                return '[MCP 错误] 参数必须为 JSON 对象'
+            missing = [key for key in self.parameters['required'] if key not in args]
+            if missing:
+                return f'[MCP 错误] 缺少必填参数：{missing}'
         except Exception as exc:                              # noqa: BLE001
-            return f'MCP 工具 `{self.name}` 的参数不是合法 JSON：{exc}'
+            return f'[MCP 错误] MCP 工具 `{self.name}` 的参数不是合法 JSON：{exc}'
 
         try:
             result = self._bridge.call_tool(self._remote_name, args)
         except Exception as exc:                              # noqa: BLE001
-            return f'MCP 工具 `{self.name}` 调用失败：{type(exc).__name__}: {exc}'
+            return f'[MCP 错误] MCP 工具 `{self.name}` 调用失败：{type(exc).__name__}: {exc}'
 
         return result_to_text(result)
 

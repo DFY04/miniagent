@@ -38,9 +38,16 @@ class _FileTool(BaseTool):
           所以不能直接 `return (self.root / rel).resolve()` —— 必须先拼、
           再 resolve，最后校验结果仍在 root 之内。`..` 同理（resolve 后会露出真实位置）。
         """
-        p = (self.root / rel).resolve()
+        requested = self.root / rel
+        p = requested.resolve()
         if not p.is_relative_to(self.root):
             raise ValueError(f'路径越界：{rel!r} 不在工作目录 {self.root} 内')
+        # 同时检查原始路径和解析后的路径，保留存档、数据库及其旁路文件。
+        parts = p.relative_to(self.root).parts
+        if requested.is_relative_to(self.root):
+            parts += requested.relative_to(self.root).parts
+        if any(part.rstrip(' .').casefold() == '.agent' for part in parts):
+            raise ValueError('禁止读写 .agent 保留目录')
         return p
 
 
